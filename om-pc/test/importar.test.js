@@ -68,4 +68,9 @@ assert.throws(() => I.leer(I.instruccion()), /plantilla/);
 // La plantilla de la instrucción es un paquete válido.
 const plantilla = I.instruccion().slice(I.instruccion().indexOf('{'), I.instruccion().lastIndexOf('}') + 1);
 assert.strictEqual(JSON.parse(plantilla).formato, 'om-paquete-1');
+// Importe 0 en un BL = ya pagado: queda saldado.
+const C = require('../renderer/cuentas-logica.js');
+const p0 = I.planificar({ extractos: [], deudas: [] }, I.leer(JSON.stringify({ formato: 'om-paquete-1', bls: [{ bl: 'PAGADO1', cif: { valor: 10000 } }], deudas: [{ tipo: 'bl', bl: 'PAGADO1', importe: 0 }] })), 1);
+const c0 = C.estadoCuentas(p0.datos.extractos, [], 6, p0.datos.deudas);
+assert.deepStrictEqual(c0.map((c) => [c.bl, c.aPagar, c.estado]), [['PAGADO1', 0, 'pagado']]);
 console.log('OK: importar paquete de Claude');

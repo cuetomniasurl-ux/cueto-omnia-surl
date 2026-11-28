@@ -106,7 +106,9 @@
     for (const e of paquete.deudas || []) {
       const tipo = e.tipo === 'otra' ? 'otra' : 'bl';
       const importe = num(e.importe);
-      if (!importe || importe <= 0) { r.avisos.push('Deuda sin importe válido ignorada (' + (e.bl || e.concepto || '?') + ').'); continue; }
+      // En un BL, importe 0 = ya pagado (así no se le genera la deuda de CIF × % que ya no existe).
+      const valido = importe != null && (tipo === 'bl' ? importe >= 0 : importe > 0);
+      if (!valido) { r.avisos.push('Deuda sin importe válido ignorada (' + (e.bl || e.concepto || '?') + ').'); continue; }
       if (tipo === 'bl' && !up(e.bl)) { r.avisos.push('Saldo inicial sin BL ignorado.'); continue; }
       const mon = moneda(e.moneda);
       const igual = (x) => x.tipo === tipo && x.moneda === mon && Math.abs(Number(x.importe) - importe) < 0.005 &&
@@ -120,7 +122,7 @@
       d.deudas.push({
         id: id('DEUDA'), tipo, importe, moneda: mon, creado: f ? new Date(f + 'T12:00').getTime() : ya, importado: true,
         ...(tipo === 'bl'
-          ? { bl: up(e.bl), concepto: txt(e.concepto) || 'Saldo inicial', cliente: txt(e.cliente), cif: num(e.cif) }
+          ? { bl: up(e.bl), concepto: txt(e.concepto) || (importe === 0 ? 'Pagado antes de Om' : 'Saldo inicial'), cliente: txt(e.cliente), cif: num(e.cif) }
           : { concepto: txt(e.concepto) || 'Cuenta por pagar', acreedor: txt(e.acreedor), factura: txt(e.factura), fecha: f }),
       });
       r.deudas.nuevas++;
@@ -194,11 +196,28 @@
   // Instrucción para que Claude prepare el paquete a partir de los artefactos.
   function instruccion() {
     return [
-      'Claude, prepárame un paquete de carga para la app Om con todo lo que ya tenemos en mis artefactos',
-      '(Seguimiento de bookings y BL, Deudas pendientes de pago, Control por contratos, Estado de importaciones…).',
-      'Devuélvelo como UN solo bloque JSON (puedes guardarlo como archivo .json), exactamente con esta estructura.',
-      'Usa solo datos que consten; si un dato no consta, omítelo o déjalo "". No inventes nada.',
+      'Claude, necesito un PAQUETE DE CARGA para mi app de escritorio Om, con todo lo que ya tenemos en mis artefactos.',
+      'Om lo importa de una vez para no empezar de cero.',
       '',
+      'FUENTES (usa solo lo que conste en ellas):',
+      '- «Seguimiento de bookings y BL»: BL, buque, viaje, naviera, booking, contenedores, cliente, expediente, factura, CIF.',
+      '- «Deudas pendientes de pago»: lo que se debe hoy a la importadora por cada BL (6% del CIF) y otras cuentas por pagar.',
+      '- «Control por contratos» y «Estado de importaciones»: para completar cliente, factura y CIF si faltan.',
+      '- Fechas de contenedores (patio, liberación, extracción, devolución) si constan en el seguimiento.',
+      '',
+      'REGLAS:',
+      '1. No inventes nada. Si un dato no consta, omite el campo o déjalo "".',
+      '2. "bls": un elemento por cada BL que tengamos (en curso o ya terminado).',
+      '3. "deudas": para CADA BL incluye un elemento tipo "bl" con lo que se debe HOY del servicio a la importadora',
+      '   (ya descontado lo pagado). Si ya está pagado del todo, pon "importe": 0. Así la app no lo cobra dos veces.',
+      '   Las cuentas que no son de un BL (almacenaje, fletes, etc.) van como tipo "otra", solo si siguen pendientes.',
+      '4. "pagos": déjalo vacío []. Los saldos de "deudas" ya llevan descontado lo pagado; los pagos nuevos los registro en la app.',
+      '5. "bookings": solo los que siguen en seguimiento SIN BL todavía.',
+      '6. Fechas en dd/mm/aaaa (y hh:mm si consta). Importes como números, sin símbolo ni separador de miles (ej.: 1627.81).',
+      '7. Devuelve SOLO el bloque JSON, completo y válido (o guárdalo como archivo .json), y al final dime en 2 o 3 líneas',
+      '   cuántos BL, deudas, bookings y contenedores incluiste y qué datos no pudiste confirmar.',
+      '',
+      'ESTRUCTURA EXACTA (los valores son de ejemplo; sustitúyelos por los reales):',
       '{',
       '  "formato": "om-paquete-1",',
       '  "generado": "AAAA-MM-DD HH:MM",',
@@ -209,25 +228,20 @@
       '      "factura": "100629", "cif": { "valor": 27130.13, "moneda": "USD", "pct": 6 },',
       '      "expediente": { "numero": "0163", "nombre": "" } }',
       '  ],',
-      '  "bookings": [',
-      '    { "numero": "10012389", "naviera": "PUERTO RIO", "cliente": "Lazaro Enterprises", "producto": "Mixto jugos", "buque": "", "viaje": "", "bl": "" }',
-      '  ],',
       '  "deudas": [',
-      '    { "tipo": "bl", "bl": "CWPS26282607", "importe": 1627.81, "moneda": "USD", "concepto": "Saldo inicial 6%", "cliente": "" },',
+      '    { "tipo": "bl", "bl": "CWPS26282607", "importe": 1627.81, "moneda": "USD", "concepto": "6% pendiente", "cliente": "Cogru" },',
+      '    { "tipo": "bl", "bl": "CWPS26273709", "importe": 0, "moneda": "USD", "concepto": "Pagado" },',
       '    { "tipo": "otra", "concepto": "Almacenaje", "acreedor": "Terminal Mariel", "factura": "T-77", "fecha": "18/11/2026", "importe": 420, "moneda": "USD" }',
       '  ],',
-      '  "pagos": [',
-      '    { "fecha": "25/11/2026", "importe": 2000, "moneda": "USD", "referencia": "TRF-123",',
-      '      "aplicaciones": [ { "bl": "CWPS26282607", "importe": 1627.81 }, { "concepto": "Almacenaje", "importe": 372.19 } ] }',
+      '  "pagos": [],',
+      '  "bookings": [',
+      '    { "numero": "10012389", "naviera": "PUERTO RIO", "cliente": "Lazaro Enterprises", "producto": "Mixto jugos", "buque": "", "viaje": "" }',
       '  ],',
       '  "contenedores": [',
       '    { "bl": "SMLU9269407A", "codigo": "SMLU4638691", "tipo": "40HC",',
       '      "pasos": { "patio": "20/11/2026 08:00", "liberacion": "", "extraccion": "", "devolucion": "21/11/2026 19:38" } }',
       '  ]',
       '}',
-      '',
-      'Reglas: "deudas" con tipo "bl" solo para lo que aún se debe de BL anteriores (saldo inicial); "otra" para cuentas que no son de un BL.',
-      'Fechas en dd/mm/aaaa (y hh:mm si consta). Importes como números, sin símbolo.',
     ].join('\n');
   }
 
