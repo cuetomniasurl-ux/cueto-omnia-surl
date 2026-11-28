@@ -190,7 +190,7 @@
     a.cif = a.cif || { valor: null, moneda: 'USD', aviso: '' };
     const id = 'cif' + i;
     const inp = el('input', { type: 'text', id, inputmode: 'decimal', value: a.cif.valor != null ? String(a.cif.valor).replace('.', ',') : '', placeholder: 'Valor CIF', class: a.cif.valor != null ? '' : 'vacio-campo' });
-    const mon = el('select', { 'aria-label': 'Moneda' }, ['USD', 'EUR'].map((m) => el('option', { value: m, text: m, selected: m === a.cif.moneda })));
+    const mon = el('select', { 'aria-label': 'Moneda' }, window.OmBL.MONEDAS.map((m) => el('option', { value: m, text: m, selected: m === a.cif.moneda })));
     const res = el('span', { class: 'cif-res' });
     const pintar = () => {
       const pct = porcentaje();

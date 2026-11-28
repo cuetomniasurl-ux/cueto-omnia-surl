@@ -137,14 +137,14 @@
   function leerComprobante(texto, blsConocidos) {
     const t = String(texto || '');
     const r = { importe: null, moneda: '', fecha: fechaDe(t), referencia: '', bls: [] };
-    const monedaDe = (s) => (!s ? '' : /EUR|€/i.test(s) ? 'EUR' : 'USD');
-    const conEtiqueta = t.match(/(?:IMPORTE|MONTO|AMOUNT|TOTAL|VALOR|CANTIDAD|SUMA)(?:\s+(?:PAGADO|TRANSFERIDO|DEBITADO|PAID|TRANSFERRED))?[^\d\n]{0,25}?(USD|EUR|US\$|\$|€)?\s*(\d[\d.,]*\d|\d)\s*(USD|EUR)?/i);
+    const monedaDe = (x) => BL.monedaDe(x, t);
+    const conEtiqueta = t.match(/(?:IMPORTE|MONTO|AMOUNT|TOTAL|VALOR|CANTIDAD|SUMA)(?:\s+(?:PAGADO|TRANSFERIDO|DEBITADO|PAID|TRANSFERRED))?[^\d\n]{0,25}?(USD|CUP|EUR|US\$|\$|€)?\s*(\d[\d.,]*\d|\d)[ \t]*(USD|CUP|EUR|M\.?N\.?(?![A-Z])|PESOS?\s+CUBANOS?)?/i);
     if (conEtiqueta) {
       r.importe = BL.aNumero(conEtiqueta[2]);
       r.moneda = monedaDe(conEtiqueta[1] || conEtiqueta[3]);
     } else {
       // Sin etiqueta: el mayor importe que lleve moneda.
-      const re = /(USD|EUR|US\$|\$|€)\s*(\d[\d.,]*\d)|(\d[\d.,]*\d)\s*(USD|EUR)\b/gi;
+      const re = /(USD|CUP|EUR|US\$|\$|€)\s*(\d[\d.,]*\d)|(\d[\d.,]*\d)\s*(USD|CUP|EUR)\b/gi;
       let m;
       let mejor = null;
       while ((m = re.exec(t))) {

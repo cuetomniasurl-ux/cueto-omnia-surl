@@ -21,7 +21,7 @@
     const x = parseFloat(n);
     return Number.isFinite(x) ? x : null;
   };
-  const moneda = (m) => (/EUR|€/i.test(String(m || '')) ? 'EUR' : 'USD');
+  const moneda = (m) => (/CUP|M\.?N\.?(?![A-Z])|PESOS?\s+CUBANOS?/i.test(String(m || '')) ? 'CUP' : /EUR|€/i.test(String(m || '')) ? 'EUR' : 'USD');
   // Fechas: "2026-11-25T20:30", "2026-11-25", "25/11/2026 20:30" → "AAAA-MM-DDTHH:MM" (o "AAAA-MM-DD" si es solo día).
   function fecha(v, soloDia) {
     const t = txt(v);
@@ -246,7 +246,7 @@
       '   Las cuentas que no son de un BL (almacenaje, fletes, etc.) van como tipo "otra", solo si siguen pendientes.',
       '4. "pagos": déjalo vacío []. Los saldos de "deudas" ya llevan descontado lo pagado; los pagos nuevos los registro en la app.',
       '5. "bookings": solo los que siguen en seguimiento SIN BL todavía.',
-      '6. Fechas en dd/mm/aaaa (y hh:mm si consta). Importes como números, sin símbolo ni separador de miles (ej.: 1627.81).',
+      '6. Fechas en dd/mm/aaaa (y hh:mm si consta). Importes como números, sin símbolo ni separador de miles (ej.: 1627.81). Moneda: "USD" o "CUP" según la factura; nunca las mezcles ni conviertas.',
       '7. Devuelve SOLO el bloque JSON, completo y válido (o guárdalo como archivo .json), y al final dime en 2 o 3 líneas',
       '   cuántos BL, deudas, bookings y contenedores incluiste y qué datos no pudiste confirmar.',
       '',

@@ -56,7 +56,7 @@
   ];
 
   // Campos que suelen ocupar varias líneas (dirección de empresa, etc.).
-  const MULTILINEA = { embarcador: 4, consignatario: 4, notificar: 4, descripcion: 3 };
+  const MULTILINEA = { embarcador: 4, consignatario: 4, notificar: 4, descripcion: 5 };
 
   const RE_CONTENEDOR = /\b([A-Z]{3}[UJZ])\s?-?(\d{6})\s?-?(\d)\b/g;
   const RE_TIPO = /\b(20|40|45)\s?'?\s?(GP|DV|DC|HC|HQ|RF|RH|OT|FR|ST)\b/gi;
@@ -76,39 +76,70 @@
     });
   }
 
-  // Busca la etiqueta y devuelve su valor: en la misma línea o en las siguientes.
-  // Respeta columnas: si la etiqueta está en la 2.ª columna de su fila
-  // (separadas por 3+ espacios), toma la 2.ª columna de las filas de abajo.
-  function buscarEtiqueta(lineas, campo, re) {
+  // Trozos de una línea separados por 2 o más espacios (columnas del documento), con su posición.
+  function segmentos(linea) {
+    const out = [];
+    const re = /\S+(?: \S+)*/g;
+    let m;
+    while ((m = re.exec(linea))) out.push({ ini: m.index, fin: m.index + m[0].length, txt: m[0] });
+    return out;
+  }
+
+  // Traducciones al español que algunos BL bilingües ponen bajo la etiqueta (no son datos).
+  const TRADUCCION = /^(?:CONTENIDO SEGUN EMBARCADOR|MARCAS Y NUMEROS|LBS\/LIBRA\/KILOS|MEDIDAS|PESO BRUTO|DESCRIPCION DE LA MERCANCIA|PARTICULARS FURNISHED BY SHIPPER)$/i;
+  const RUIDO = /^[*\s=_.\-]+$|^\*.*\*$/;
+
+  // Valor de un campo: lo que sigue a la etiqueta en su mismo trozo o, si no hay, lo que está
+  // debajo en SU columna (la del trozo de la etiqueta, hasta la siguiente etiqueta de esa fila).
+  function buscarEtiqueta(lineas, campo, re, valido) {
+    const max = MULTILINEA[campo] || 1;
     for (let i = 0; i < lineas.length; i++) {
-      const lin = lineas[i].trimStart();
-      const m = lin.match(re);
+      const linea = lineas[i];
+      const m = linea.match(re);
       if (!m) continue;
-      const col = (lin.slice(0, m.index).match(/ {3,}/g) || []).length;
-      const ncols = lin.split(/ {3,}/).length;
-      // La etiqueta termina donde empiece otra columna (3+ espacios), si la hay.
-      const hueco = m[0].search(/ {3,}/);
-      const fin = m.index + (hueco > 0 ? hueco : m[0].length);
-      const resto = limpiar(lin.slice(fin).split(/ {3,}/)[0]);
-      const max = MULTILINEA[campo] || 1;
+      const segs = segmentos(linea);
+      const seg = segs.find((x) => m.index >= x.ini && m.index < x.fin) || { ini: m.index, fin: linea.length };
+      const sig = segs.find((x) => x.ini > seg.ini);
+      const hastaCol = sig ? sig.ini : Infinity;
+      let resto = linea.slice(Math.min(m.index + m[0].length, seg.fin), seg.fin);
+      if (/^\s*\//.test(resto)) resto = ''; // "/ PUERTO DE CARGA": traducción de la etiqueta
+      resto = limpiar(resto);
       const partes = [];
-      if (resto) partes.push(resto);
+      if (resto && (!valido || valido(resto))) partes.push(resto);
+      let saltos = 0;
+      let huecos = 0;
       for (let j = i + 1; j < lineas.length && partes.length < max; j++) {
-        const sig = lineas[j].trim();
-        if (!sig) { if (partes.length) break; continue; }
-        const segs = sig.split(/ {3,}/);
-        let trozo;
-        if (segs.length === ncols || segs.length > col) trozo = segs[col];
-        else if (col === 0) trozo = segs[0];
-        else break;
-        if (!trozo || esLineaEtiqueta(trozo)) break;
-        if (max === 1 && partes.length) break;
+        const lj = lineas[j];
+        if (!lj.trim()) { if (partes.length) break; if (++saltos > 3) break; continue; }
+        // Cada trozo de abajo pertenece a la etiqueta de la fila con la que más se solapa
+        // (o, si no se solapa con ninguna, a la más cercana por la izquierda).
+        const duenio = (x) => {
+          let mejor = null;
+          let solape = 0;
+          for (const e of segs) {
+            const o = Math.min(x.fin, e.fin) - Math.max(x.ini, e.ini);
+            if (o > solape) { solape = o; mejor = e; }
+          }
+          if (mejor) return mejor;
+          const izq = segs.filter((e) => e.ini <= x.ini + 2);
+          return izq.length ? izq[izq.length - 1] : segs[0];
+        };
+        const enCol = segmentos(lj).filter((x) => duenio(x) === seg);
+        const trozo = enCol.length ? enCol.map((x) => x.txt).join(' ') : '';
+        if (!trozo || RUIDO.test(trozo) || TRADUCCION.test(trozo.trim())) {
+          // En campos de varias líneas se admiten un par de líneas sin nada en la columna.
+          if (partes.length && max > 1 && ++huecos <= 2) continue;
+          if (partes.length) break;
+          if (++saltos > 3) break;
+          continue;
+        }
+        if (esLineaEtiqueta(trozo)) break;
+        if (valido && !valido(limpiar(trozo))) { if (++saltos > 3) break; continue; }
         partes.push(limpiar(trozo));
       }
-      const valor = partes.join(', ');
-      if (valor) return valor;
+      if (partes.length) return partes;
     }
-    return '';
+    return [];
   }
 
   // Dígito de control ISO 6346 de un contenedor (ej. MSKU1234565).
@@ -146,14 +177,44 @@
     const r = {};
     CAMPOS.forEach(([k]) => { r[k] = ''; });
 
+    // Un número de BL tiene que tener cifras (no vale "MO DAY YEAR" ni otra cabecera).
+    const pareceNumeroBL = (v) => /[A-Z0-9][A-Z0-9\-\/]{5,}/i.test(v) && /\d{4,}/.test(v.replace(/\D/g, ''));
+    const VALIDOS = { bl: pareceNumeroBL };
+    const partesDe = {};
     ETIQUETAS.forEach(([campo, re]) => {
-      if (!r[campo]) r[campo] = buscarEtiqueta(lineas, campo, re);
+      if (r[campo]) return;
+      const p = buscarEtiqueta(lineas, campo, re, VALIDOS[campo]);
+      partesDe[campo] = p;
+      r[campo] = p.join(', ');
     });
 
-    // BL: quedarse con el primer token alfanumérico largo.
+    // BL: quedarse con el primer token alfanumérico largo con cifras.
     if (r.bl) {
-      const m = r.bl.match(/[A-Z0-9][A-Z0-9\-\/]{5,}/i);
-      r.bl = m ? m[0].toUpperCase() : r.bl;
+      const m = r.bl.match(/[A-Z0-9][A-Z0-9\-\/]{5,}/gi);
+      const bueno = (m || []).find((x) => /\d{4,}/.test(x));
+      r.bl = bueno ? bueno.toUpperCase() : '';
+    }
+    // Si no apareció junto a su etiqueta: un número con forma de BL (4-5 letras + 6 o más cifras),
+    // que no sea un contenedor válido.
+    if (!r.bl) {
+      const reNum = /\b([A-Z]{4,5}\d{6,}[A-Z]?)\b/g;
+      let mb;
+      while ((mb = reNum.exec(t.toUpperCase()))) {
+        if (!/^[A-Z]{3}[UJZ]\d{7}$/.test(mb[1])) { r.bl = mb[1]; break; }
+      }
+    }
+
+    // Descripción: fuera líneas de contenedor, temperatura o solo bultos; y sin el "NET WEIGHT…" pegado.
+    if (partesDe.descripcion && partesDe.descripcion.length) {
+      const limpias = partesDe.descripcion
+        .filter((x) => !/CONTAINER|S\.?\s?L\.?\s?W\.?\s?C|^SN:|TEMP:|^\d[\d.,]*\s*(?:CASES?|CARTONS|CTNS?|PKGS?|PACKAGES|BULTOS|BOXES|PALLETS)\s*$/i.test(x))
+        .map((x) => x.replace(/\s+\d*\s*NET\s+WEIGH\s*T?.*$/i, '').trim())
+        .filter(Boolean);
+      r.descripcion = limpias.join(', ');
+    }
+    // Nombres de empresa: fuera una primera línea que sea solo un número de cliente.
+    for (const k of ['embarcador', 'consignatario', 'notificar']) {
+      if (partesDe[k] && partesDe[k].length > 1 && /^\d{3,8}$/.test(partesDe[k][0])) r[k] = partesDe[k].slice(1).join(', ');
     }
 
     // "Buque / Viaje" en la misma línea: "MSC ANNA / 245W".
@@ -163,6 +224,11 @@
       r.viaje = limpiar(p.slice(1).join(' '));
     }
     if (r.viaje) r.viaje = r.viaje.split(/\s{2,}|,/)[0].trim();
+    // "SEABOARD LEGEND 10" bajo "VESSEL NAME  VOY NO.": el viaje queda pegado al buque.
+    if (r.buque && !r.viaje) {
+      const mv = r.buque.match(/^(.*\S)\s+((?:V\.?\s?)?\d{1,4}[A-Z]{0,2}|[0-9][0-9A-Z]{3,9})$/);
+      if (mv && /\bVOY|VIAJE/i.test(t)) { r.buque = mv[1]; r.viaje = mv[2].replace(/^V\.?\s?/, ''); }
+    }
 
     const naviera = NAVIERAS.find(([, re]) => re.test(t));
     if (naviera) r.naviera = naviera[0];
@@ -184,12 +250,13 @@
     while ((m = reSeal.exec(t))) precintos.push(m[1].toUpperCase());
     r.precintos = unicos(precintos).join(', ');
 
-    r.bultos = numero(t, 'PACKAGES|PKGS?|CARTONS|CTNS?|PALLETS|PLTS?|BULTOS|BAGS|SACOS|CAJAS|BOXES|ROLLS|DRUMS|UNITS|PCS');
-    r.pesoBruto = numero(t, 'KGS?|KILOS|KILOGRAMS|LBS');
+    r.bultos = numero(t, 'PACKAGES|PKGS?|CARTONS|CTNS?|CASES|PALLETS|PLTS?|BULTOS|BAGS|SACOS|CAJAS|BOXES|ROLLS|DRUMS|UNITS|PCS');
+    r.pesoBruto = numero(t, 'KGS?|KILOS|KILOGRAMS|K').replace(/ K$/, ' KG') || numero(t, 'LBS');
 
     // Número de booking (no va en el extracto; sirve para enlazar bookings en seguimiento con su set).
-    const mb = t.match(/BOOKING\s*(?:NO\.?|N[ºO°]\.?|NUMBER|REF(?:ERENCE)?\.?|#)?\s*[:.]?\s*([A-Z0-9][A-Z0-9\-\/]{4,})/i);
-    r.booking = mb ? mb[1].toUpperCase() : '';
+    const pb = buscarEtiqueta(lineas, 'booking', /BOOKING\s*(?:NO\.?|N[ºO°]\.?|NUMBER|REF(?:ERENCE)?\.?|#)?\s*[:.]?/i, (v) => /\d{4,}/.test(v));
+    const mb = pb.length ? pb[0].match(/[A-Z]{0,4}\s?\d[\d\s]*[A-Z]?/i) : null;
+    r.booking = mb ? mb[0].replace(/\s+/g, '').toUpperCase() : '';
 
     // Sin etiqueta de descripción: muchas veces la mercancía va tras los bultos ("850 CARTONS HOUSEHOLD GOODS").
     if (!r.descripcion) {
@@ -230,6 +297,7 @@
   const TIPOS_DOC = [
     ['bl', 'BL', /\b(?:BILL\s+OF\s+LADING|SEA\s*WAY\s*BILL|CONOCIMIENTO\s+DE\s+EMBARQUE|B\s*\/\s*L\s+(?:ORIGINAL|COPY|COPIA))\b/i],
     ['factura', 'Factura comercial', /\b(?:COMMERCIAL\s+INVOICE|PROFORMA\s+INVOICE|FACTURA(?:\s+COMERCIAL)?|INVOICE)\b/i],
+    ['oferta', 'Oferta comercial', /\b(?:OFERTA\s+COMERCIAL|QUOTATION|COTIZACI[OÓ]N)\b/i],
     ['packing', 'Lista de empaque', /\b(?:PACKING\s+LIST|PACKING\s+SLIP|LISTA\s+DE\s+EMPAQUE|LISTA\s+DE\s+BULTOS|WEIGHT\s+LIST)\b/i],
     ['origen', 'Certificado de origen', /\b(?:CERTIFICATE\s+OF\s+ORIGIN|CERTIFICADO\s+DE\s+ORIGEN|FORM\s+A)\b/i],
     ['seguro', 'Póliza de seguro', /\b(?:INSURANCE\s+(?:POLICY|CERTIFICATE)|P[OÓ]LIZA\s+DE\s+SEGURO|CERTIFICADO\s+DE\s+SEGURO)\b/i],
@@ -243,8 +311,24 @@
 
   // Tipo de un trozo: se mira el título (primeras líneas). En el BL las
   // palabras "invoice" o "packing" pueden aparecer en el cuerpo, por eso solo arriba.
+  // Un trozo de línea es título si empieza por el nombre del documento y no sigue
+  // un número de campo ("FACTURA: 100633" o "INVOICE NO 12" son datos, no títulos).
+  function esTitulo(txt, re) {
+    const m = txt.match(re);
+    if (!m || m.index > 2) return false;
+    const resto = txt.slice(m.index + m[0].length).trim();
+    return resto.length <= 25 && !/^(?:NO\b|N[ºO°]|#|NUMBER|NUM|:)/i.test(resto);
+  }
+
   function tipoDe(trozo) {
-    const cabeza = trozo.split('\n').filter((l) => l.trim()).slice(0, 8).join('\n');
+    const lineasCabeza = trozo.split('\n').filter((l) => l.trim()).slice(0, 10);
+    // Primero, un título de verdad (en su propia columna); el BL siempre gana.
+    const titulos = [];
+    lineasCabeza.forEach((l) => segmentos(l).forEach((sg) => {
+      for (const [k, , re] of TIPOS_DOC) if (esTitulo(sg.txt, re)) titulos.push(k);
+    }));
+    if (titulos.length) return titulos.includes('bl') ? 'bl' : titulos[0];
+    const cabeza = lineasCabeza.slice(0, 8).join('\n');
     let mejor = null;
     for (const [k, , re] of TIPOS_DOC) {
       const m = cabeza.match(re);
@@ -260,13 +344,7 @@
     const cortes = [0];
     lineas.forEach((l, i) => {
       const lt = l.trim();
-      if (i && lt && lt.length < 60 && TIPOS_DOC.some(([, , re]) => {
-        const m = lt.match(re);
-        if (!m || m.index > 2) return false;
-        // Es título si no sigue un número de campo ("INVOICE NO: 123" es un dato, no un título).
-        const resto = lt.slice(m.index + m[0].length).trim();
-        return resto.length <= 25 && !/^(?:NO\b|N[ºO°]|#|NUMBER|NUM|:)/i.test(resto);
-      })) cortes.push(i);
+      if (i && lt && lt.length < 60 && TIPOS_DOC.some(([, , re]) => esTitulo(lt, re))) cortes.push(i);
     });
     return cortes.map((c, i) => lineas.slice(c, cortes[i + 1]).join('\n')).filter((x) => x.trim());
   }
@@ -287,6 +365,44 @@
     return Number.isFinite(v) ? v : null;
   }
 
+  // Monedas con las que se trabaja. Cada importe conserva la suya: nunca se suman USD con CUP.
+  const MONEDAS = ['USD', 'CUP', 'EUR'];
+  const RE_MONEDA = '(?:USD|CUP|EUR|US\\$|\\$|€|M\\.?N\\.?(?![A-Z]))';
+  // Moneda de un trozo de texto. "$" solo es ambiguo: se decide por el documento
+  // (si habla de CUP/pesos cubanos y no de USD, es CUP; si no, USD).
+  function monedaDe(s, contexto) {
+    const x = String(s || '').toUpperCase();
+    if (/\bCUP\b|PESOS?\s+CUBANOS?|\bM\.?N\.?(?![A-Z])/.test(x)) return 'CUP';
+    if (/\bEUR\b|€|\bEUROS?\b/.test(x)) return 'EUR';
+    if (/\bUSD\b|US\$|D[OÓ]LAR/.test(x)) return 'USD';
+    if (x.includes('$')) {
+      const c = String(contexto || '').toUpperCase();
+      return /\bCUP\b|PESOS?\s+CUBANOS?/.test(c) && !/\bUSD\b|US\$|D[OÓ]LAR/.test(c) ? 'CUP' : 'USD';
+    }
+    return '';
+  }
+
+  // Valor de una tabla: el número que cae bajo la columna cuyo encabezado casa con re.
+  // Si debajo hay una fila de TOTAL, manda esa.
+  function columna(texto, re) {
+    const lineas = texto.split('\n');
+    for (let i = 0; i < lineas.length; i++) {
+      const m = lineas[i].match(re);
+      if (!m) continue;
+      const x0 = m.index;
+      const x1 = m.index + m[0].length;
+      const bajo = (l) => {
+        const sg = segmentos(l).find((g) => g.ini < x1 + 3 && g.fin > x0 - 3 && /^\d[\d.,]*$/.test(g.txt));
+        return sg ? aNumero(sg.txt) : null;
+      };
+      const siguientes = lineas.slice(i + 1, i + 12);
+      const total = siguientes.find((l) => /^\s*TOTAL\b/i.test(l) && bajo(l) != null);
+      if (total) return bajo(total);
+      for (const l of siguientes) { const v = bajo(l); if (v != null) return v; }
+    }
+    return null;
+  }
+
   function contenedoresDe(texto) {
     const out = new Set();
     const re = new RegExp(RE_CONTENEDOR.source, 'g');
@@ -299,23 +415,26 @@
     const d = {
       contenedores: contenedoresDe(texto),
       peso: aNumero((texto.match(/(?:GROSS\s+WEIGHT|G\.?\s?W\.?|PESO\s+BRUTO)[^\d\n]{0,25}(\d[\d.,]*)/i) || [])[1]) ??
+        (tipo !== 'bl' ? columna(texto, /PESO\s+BRUTO|GROSS\s+WEIGHT/i) : null) ??
         aNumero(numero(texto, 'KGS?|KILOS|KILOGRAMS')),
-      bultos: aNumero(numero(texto, 'PACKAGES|PKGS?|CARTONS|CTNS?|PALLETS|PLTS?|BULTOS|BAGS|SACOS|CAJAS|BOXES|ROLLS|DRUMS')),
+      bultos: aNumero(numero(texto, 'PACKAGES|PKGS?|CARTONS|CTNS?|PALLETS|PLTS?|BULTOS|BAGS|SACOS|CAJAS|BOXES|ROLLS|DRUMS')) ??
+        (tipo !== 'bl' ? columna(texto, /\b(?:BULTOS|PACKAGES|PKGS|CAJAS|CARTONS|CTNS|CANTIDAD|QTY)\b/i) : null),
       bl: '',
     };
     const mbl = texto.match(new RegExp(ETIQUETAS[0][1].source + '\\s*([A-Z0-9][A-Z0-9\\-\\/]{5,})', 'i'));
     if (mbl) d.bl = mbl[1].toUpperCase();
     if (tipo === 'factura') {
-      const num = texto.match(/(?:INVOICE|FACTURA)\s*(?:NO\.?|N[ºO°]\.?|NUMBER|#)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-\/]{2,})/i);
+      const num = texto.match(/(?:INVOICE|FACTURA)\s*(?:NO\.?|N[ºO°]\.?|NUMBER|#)?\s*[:.]?[ \t]*([A-Z0-9\-\/]*\d[A-Z0-9\-\/]*)/i);
       if (num) d.numero = num[1].toUpperCase();
       // Total de la factura: entre las líneas "TOTAL…", la que trae moneda; si ninguna, la última.
-      const reTot = /(?:TOTAL\s+(?:AMOUNT|VALUE|INVOICE\s+VALUE|CFR|CIF|FOB|CPT|CIP)?|IMPORTE\s+TOTAL|VALOR\s+TOTAL|GRAND\s+TOTAL)([^\d\n]{0,30}?)(USD|EUR|US\$|\$|€)?\s*(\d[\d.,]*)/gi;
+      const reTot = new RegExp('(?:TOTAL(?:\\s+(?:AMOUNT|VALUE|INVOICE\\s+VALUE|CFR|CIF|FOB|CPT|CIP))?\\b|IMPORTE\\s+TOTAL|VALOR\\s+TOTAL|GRAND\\s+TOTAL)([^\\d\\n]{0,30}?)(' + RE_MONEDA + ')?\\s*(\\d[\\d.,]*)[ \\t]*(' + RE_MONEDA + '|PESOS?\\s+CUBANOS?)?', 'gi');
       const totales = [];
       let mt;
       while ((mt = reTot.exec(texto))) totales.push(mt);
-      const tot = totales.filter((x) => x[2]).pop() || totales.pop();
+      const monedaTot = (x) => monedaDe((x[1] || '') + ' ' + (x[2] || '') + ' ' + (x[4] || ''), texto);
+      const tot = totales.filter((x) => monedaTot(x)).pop() || totales.pop();
       if (tot) {
-        const moneda = !tot[2] ? '' : /EUR|€/i.test(tot[2]) ? 'EUR' : 'USD';
+        const moneda = monedaTot(tot);
         d.total = (moneda ? moneda + ' ' : '') + tot[3];
         d.totalValor = aNumero(tot[3]);
         d.moneda = moneda;
@@ -458,7 +577,7 @@
     return ETIQUETAS[0][1].test(t) || (/SHIPPER|CONSIGNEE|EMBARCADOR|CONSIGNATARIO/i.test(t) && new RegExp(RE_CONTENEDOR.source).test(t));
   }
 
-  const api = { cifDeFacturas, comision, productoCorto, analizarSet, formatearCotejo, aNumero, contenedorValido, CAMPOS, analizar, analizarVarios, formatear, formatearVarios, pareceBL };
+  const api = { MONEDAS, monedaDe, cifDeFacturas, comision, productoCorto, analizarSet, formatearCotejo, aNumero, contenedorValido, CAMPOS, analizar, analizarVarios, formatear, formatearVarios, pareceBL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OmBL = api;
 })(typeof window !== 'undefined' ? window : globalThis);

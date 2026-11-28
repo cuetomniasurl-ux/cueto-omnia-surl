@@ -201,7 +201,7 @@
           <label class="campo dd-otra">Nº factura<input type="text" id="dd-factura" placeholder="Opcional"></label>
           <label class="campo dd-otra">Fecha<input type="date" id="dd-fecha"></label>
           <label class="campo">Importe adeudado<input type="text" id="dd-importe" inputmode="decimal" placeholder="0,00"></label>
-          <label class="campo">Moneda<select id="dd-moneda"><option>USD</option><option>EUR</option></select></label>
+          <label class="campo">Moneda<select id="dd-moneda"><option>USD</option><option>CUP</option><option>EUR</option></select></label>
         </div>
         <p class="tenue dd-bl" id="dd-cif-nota"></p>
         <datalist id="dd-lista-bl"></datalist>
@@ -218,7 +218,7 @@
         <div class="pg-form">
           <label class="campo">Fecha<input type="date" id="pg-fecha"></label>
           <label class="campo">Importe<input type="text" id="pg-importe" inputmode="decimal" placeholder="0,00"></label>
-          <label class="campo">Moneda<select id="pg-moneda"><option>USD</option><option>EUR</option></select></label>
+          <label class="campo">Moneda<select id="pg-moneda"><option>USD</option><option>CUP</option><option>EUR</option></select></label>
           <label class="campo">Referencia<input type="text" id="pg-referencia" placeholder="Nº de operación"></label>
         </div>
         <p class="cu-sub">Aplicar a (marca los BL que paga; si no marcas ninguno, va a los más antiguos):</p>
@@ -322,6 +322,7 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="maquetar.js"></script>
 <script src="bl-parser.js"></script>
 <script type="module" src="pdf-texto.mjs"></script>
 <script src="app.js"></script>

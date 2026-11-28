@@ -176,3 +176,34 @@ assert.strictEqual(BL.analizar('B/L No: MEDUQ8812345\nBOOKING NO: CAT40279795\nS
 assert.strictEqual(BL.analizar(cols).booking, '99887766');
 assert.ok(!BL.formatear(BL.analizar('B/L No: MEDUQ8812345\nBOOKING NO: CAT40279795')).includes('CAT40279795'));
 console.log('OK: booking del BL');
+
+// Monedas: USD y CUP (cada factura con la suya).
+const facM = (s) => BL.analizarSet('BILL OF LADING\nB/L No: MAEU123456789\n\f\nFACTURA COMERCIAL\n' + s).documentos[1].datos;
+assert.deepStrictEqual([facM('TOTAL CIF 1.250.000,00 CUP').moneda, facM('TOTAL CIF 1.250.000,00 CUP').totalValor], ['CUP', 1250000]);
+assert.strictEqual(facM('TOTAL: $ 45,000.00 pesos cubanos').moneda, 'CUP');
+assert.strictEqual(facM('IMPORTE TOTAL 3,500.00 MN').moneda, 'CUP');
+assert.strictEqual(facM('Pago en CUP\nTOTAL $ 900.00').moneda, 'CUP');
+assert.strictEqual(facM('TOTAL CIF MARIEL USD.   $27,130.52').moneda, 'USD');
+assert.strictEqual(facM('TOTAL $100').moneda, 'USD');
+assert.match(BL.cifDeFacturas([{ datos: { totalValor: 10, moneda: 'USD', incoterm: 'CIF' } }, { datos: { totalValor: 5, moneda: 'CUP', incoterm: 'CIF' } }]).aviso, /monedas distintas/);
+console.log('OK: monedas USD y CUP');
+
+// Set maquetado (columnas): el título de la página manda sobre etiquetas como "FACTURA:".
+const cab = (titulo) => [
+  '                         EXPORTADOR SA                                  FECHA:        21/11/2026',
+  '                         Calle 1                                        FACTURA:          100633',
+  '                         TEL: 000                                       CONTENEDOR:  1X40 RH/ SZLU7014478',
+  '                                                   ' + titulo,
+  'CLIENTE:                 Cliente X',
+  '          CANTIDAD      Peso Neto (kg) Peso Bruto (kg)      Descripcion',
+  '             1450         26,308.80        26,808.80     4/10# CHICKEN DRUMSTICK',
+  '  TOTAL PACK  1,450       26,308.80        26,808.80',
+].join('\n');
+const setM = BL.analizarSet(['BILL OF LADING\nB/L No: SMLU9315687A\nCONTAINER SZLU7014478\n1450 CASES  26808.80 KGS',
+  cab('FACTURA COMERCIAL') + '\n                                          TOTAL CIF MARIEL USD.   $27,130.52',
+  cab('PACKING LIST'), cab('OFERTA COMERCIAL')].join('\n\f\n'));
+assert.deepStrictEqual(setM.documentos.map((d) => d.tipo), ['bl', 'factura', 'packing', 'oferta']);
+const fM = setM.documentos[1].datos;
+assert.deepStrictEqual([fM.numero, fM.peso, fM.bultos, fM.totalValor, fM.moneda], ['100633', 26808.8, 1450, 27130.52, 'USD']);
+assert.ok(!setM.bls[0].notas.some(([k]) => k === 'mal'), JSON.stringify(setM.bls[0].notas));
+console.log('OK: set maquetado (factura, PL y oferta)');

@@ -9,22 +9,8 @@ async function textoDePDF(buffer) {
   for (let n = 1; n <= doc.numPages; n++) {
     const pagina = await doc.getPage(n);
     const { items } = await pagina.getTextContent();
-    // Agrupa por altura (y) con tolerancia; dentro de la línea, ordena por x.
-    const filas = [];
-    for (const it of items) {
-      if (!it.str || !it.str.trim()) continue;
-      const x = it.transform[4];
-      const y = it.transform[5];
-      let fila = filas.find((f) => Math.abs(f.y - y) < 3);
-      if (!fila) { fila = { y, partes: [] }; filas.push(fila); }
-      fila.partes.push({ x, s: it.str });
-    }
-    filas.sort((a, b) => b.y - a.y);
-    paginas.push(filas.map((f) => {
-      const partes = f.partes.sort((a, b) => a.x - b.x);
-      // Un hueco grande entre trozos suele ser otra columna del BL: se marca con tres espacios.
-      return partes.map((p, i) => (i && p.x - partes[i - 1].x > 180 ? '   ' : (i ? ' ' : '')) + p.s).join('');
-    }).join('\n'));
+    // Texto maquetado: cada trozo en su columna, para que el lector sepa qué dato va bajo qué etiqueta.
+    paginas.push(window.OmMaquetar.maquetar(items));
   }
   return paginas.join('\n\f\n');
 }

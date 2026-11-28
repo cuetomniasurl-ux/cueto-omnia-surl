@@ -63,7 +63,7 @@
     cuerpo.replaceChildren(...filas.map((c) => {
       if (c.deudaId) return filaDeuda(c);
       const inp = el('input', { type: 'text', inputmode: 'decimal', class: 'cu-cif' + (c.valor ? '' : ' falta'), value: c.valor ? String(c.valor).replace('.', ',') : '', placeholder: 'Poner CIF', 'aria-label': 'Valor CIF del BL ' + c.bl });
-      const mon = el('select', { 'aria-label': 'Moneda del BL ' + c.bl }, ['USD', 'EUR'].map((m) => el('option', { value: m, text: m, selected: m === c.moneda })));
+      const mon = el('select', { 'aria-label': 'Moneda del BL ' + c.bl }, window.OmBL.MONEDAS.map((m) => el('option', { value: m, text: m, selected: m === c.moneda })));
       const confirmar = () => {
         const v = window.OmBL.aNumero(inp.value);
         if ((v || null) === (c.valor || null) && mon.value === c.moneda) return;
@@ -97,7 +97,7 @@
   function filaDeuda(c) {
     const d = deudas().find((x) => x.id === c.deudaId);
     const imp = el('input', { type: 'text', inputmode: 'decimal', class: 'cu-cif', value: String(c.aPagar).replace('.', ','), 'aria-label': 'Importe adeudado de ' + c.nombre });
-    const mon = el('select', { 'aria-label': 'Moneda de ' + c.nombre }, ['USD', 'EUR'].map((m) => el('option', { value: m, text: m, selected: m === c.moneda })));
+    const mon = el('select', { 'aria-label': 'Moneda de ' + c.nombre }, window.OmBL.MONEDAS.map((m) => el('option', { value: m, text: m, selected: m === c.moneda })));
     const confirmar = () => {
       const v = window.OmBL.aNumero(imp.value);
       if (!v || v <= 0) { A.aviso('Importe no válido'); imp.value = String(c.aPagar).replace('.', ','); return; }
