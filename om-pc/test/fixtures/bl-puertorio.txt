@@ -1,0 +1,33 @@
+                                                                      NAVIERA DEMO MIAMI LLC
+                                                                                         1 Demo Street Miami, FL. 00000                                                                       BILL OF LADING
+2. Shipper- Exporter / Proveedor - Exportador                                                                                5.Booking Number                                          5a. B/L NUMBER
+ EXPORTADOR DEMO                                                                                                              20000001                                                                 DEMOQA000111
+                                                                                                                             6. EXPORT REFERENCES
+ 1 Demo Street Unit #1
+3. Consignee /Consignatario                                                                                                  7. FORWARDING AGENT            (Name and address - references)
+CLIENTE DEMO
+CALLE DEMO S/N                                                                                                               8. POINT (STATE) OF ORIGIN OR FTZ NUMBER
+                                                                                                                              Demo River, US
+4. Notify Party / Notificar                             (Name and address)
+ CLIENTE DEMO
+12. VESSEL                                                            13. VOYAGE
+   Demo Star                                                             101S.
+14.Port of Loading / Puerto de Carga                                  15. Port of Discharge / Puerto de Descargue
+                                                                                                                             10. LOADING PIER / TERMINAL
+    Demo River, US                                                    Puerto Destino, XX
+16. FOREIGN PORT OF UNLOADING              (Vessel and air only)      17. PLACE OF DELIVERY BY ON-CARRIER                    11. TYPE OF MOVE
+ Puerto Destino, XX                                                Puerto Destino, XX                                             CY/CY
+        MARKS AND NUMBERS                            NUMBER                                            DESCRIPTION OF COMMODITIES                                                   GROSS WEIGHT                    MEASUREMENT
+                  (18)                        OF PACKAGES (19)                                                     (20)                                                             (Kilos) (21)                       (22)
+ CNT: MSKU1234565                                                     40 Ft. High Cube
+ SEAL: 1111111                                                        STC: FOODSTUFF
+                                              1000 CAS                Case
+                                                                      BEBIDA DEMO 330 ML LATA                                                                                   20000.50 KG
+ CNT: TGHU1234560                                                     40 Ft. High Cube               NET WEIGHT 18000.25 KG
+ SEAL: 2222222                                                        STC: FOODSTUFF
+                                              1000 CAS                Case
+                                                                      BEBIDA DEMO 330 ML LATA                                                                                   2 0000.50 KG
+                                                                      NET WEIGHT 18000.25 KG
+ Carrier has a policy against payment, solicitation, or receipt of any rebate, directly or indirectly, which would be unlawful.
+ DECLARED VALUE                                                READ CLAUSE 29 HEREOF CONCERNING EXTRA FREIGHT AND CARRIER'S LIMITATION OF LIABILITY.
+* F R E I G H T P R E P A I D *

@@ -1,0 +1,27 @@
+                                                                                                                                         DRAFT
+      PROVEEDOR DEMO A.S.
+      1 DEMO CADDE                                                                                          ABC12DEFG000001-2
+      NO:1
+      BARRIO / CIUDAD / PAIS                                                                                ABC12DEFG000001
+      DEMO@EXAMPLE.COM
+                                                                                                                            1/1
+                                                                   20'ST/40'ST 10 DAYS FREETIME OF DEMURRAGE AT DESTINATION
+      CLIENTE DEMO                                                 20'FR/40'FR 10 DAYS FREETIME OF DEMURRAGE AT DESTINATION
+      PO BOX 1, DEMO STREET                                        REEFER 10 DAYS FREETIME OF DEMURRAGE AT DESTINATION
+      CIUDAD, PAIS                                                 Demurrage days start to count with vessel berth date at arrival port.
+      SAME AS CONSIGNEE
+      /
+                                                                   AGENTE DEMO
+   BUQUE DEMO / V001                                PUERTO ORIGEN PORT
+   DESTINO                                          FINAL PORT : DESTINO                        DESTINO
+2X20DC SAID TO CONTAIN:
+ MSKU 123456-5 20DC                 1000 CARTONS          NET WEIGHT 10.000,000 KGS                                11.000,000 KGS
+ SEAL:111111
+ TGHU 123456-0 20DC                 1000 PACKAGES         NET WEIGHT 10.000,000 KGS                                11.00 0,000 KGS
+ SEAL:222222
+                                      TOTAL NUMBER OF: 2000 PACKAGES                                          TOTAL : 2 2.000 ,000 KGS
+                                      JUGO DEMO 200 ML X 27
+                                      HS CODE : 000000
+ FCL/FCL PORT TO PORT
+ SHIPPED ON BOARD : 05.01.2026        SHIPPERS LOAD,STOW AND COUNT
+ FREIGHT PREPAID

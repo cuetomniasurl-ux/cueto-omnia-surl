@@ -105,7 +105,10 @@ function buscarPorBL(carpetaBase, bl) {
   const nombres = fs.readdirSync(carpetaBase, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
   const deOm = nombres.find((n) => n.toUpperCase().split(' - ').includes(marca) && fs.existsSync(path.join(carpetaBase, n, REGISTRO)))
     || nombres.find((n) => n.toUpperCase().split(' - ').includes(marca));
-  const aMano = deOm ? null : nombres.find((n) => n.toUpperCase().split(/[^A-Z0-9]+/).includes(num));
+  // El BL tal cual (con su guion: "SDR26TRCU104928-2"), sin que valga uno más largo ("…-21", "…7A").
+  const esc = num.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const reBL = new RegExp('(?:^|[^A-Z0-9])' + esc + '(?![A-Z0-9]|-\\d)');
+  const aMano = deOm ? null : nombres.find((n) => reBL.test(n.toUpperCase()));
   const nombre = deOm || aMano;
   if (!nombre) return null;
   const m = /^(\d+)/.exec(nombre);

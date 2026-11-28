@@ -1,5 +1,7 @@
 const assert = require('node:assert');
 const BL = require('../renderer/bl-parser.js');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const muestra = `MAERSK LINE
 BILL OF LADING FOR OCEAN TRANSPORT
@@ -232,4 +234,25 @@ console.log('OK: set maquetado (factura, PL y oferta)');
   const ex = BL.leerExtractoGuardado(BL.formatear({ bl: 'SMLU1', buque: 'X', viaje: '10' }));
   assert.deepStrictEqual(ex, { bl: 'SMLU1', buque: 'X', viaje: '10' });
   console.log('OK: diferencias con lo guardado');
+}
+
+// Formatos de las navieras de Beatriz (textos inventados con las mismas columnas que los reales).
+{
+  const fx = (n) => fs.readFileSync(path.join(__dirname, 'fixtures', 'bl-' + n + '.txt'), 'utf8');
+  const cr = BL.analizar(fx('crowley'));
+  assert.deepStrictEqual([cr.bl, cr.booking, cr.buque, cr.viaje, cr.puertoCarga, cr.puertoDescarga, cr.lugarEntrega, cr.bultos, cr.descripcion, cr.pesoBruto, cr.pesoNeto, cr.emision, cr.embarcador, cr.consignatario],
+    ['DEMO11112222', 'BKG10000001', 'BUQUE DEMO', 'VOY0001', 'Puerto Origen, FL', 'Puerto Destino', 'Puerto Destino', '500 CASES', 'PRODUCTO DEMO CONGELADO', '12000.50 KG', '11000.25 KG', 'Jan 05, 2026',
+      'EXPORTADOR DEMO LLC, 1 DEMO STREET, DEMO CITY FL 00000', 'CLIENTE DEMO, Calle Demo s/n.']);
+  const pr = BL.analizar(fx('puertorio'));
+  assert.deepStrictEqual([pr.bl, pr.booking, pr.buque, pr.viaje, pr.puertoCarga, pr.puertoDescarga, pr.lugarEntrega, pr.bultos, pr.descripcion, pr.pesoBruto, pr.pesoNeto],
+    ['DEMOQA000111', '20000001', 'Demo Star', '101S', 'Demo River, US', 'Puerto Destino, XX', 'Puerto Destino, XX', '2000 CASES', 'BEBIDA DEMO 330 ML LATA, FOODSTUFF', '40001.00 KG', '36000.50 KG']);
+  const bo = BL.analizar(fx('borrador'));
+  assert.deepStrictEqual([bo.bl, bo.buque, bo.viaje, bo.puertoCarga, bo.puertoDescarga, bo.consignatario, bo.notificar, bo.bultos, bo.descripcion, bo.pesoBruto, bo.pesoNeto, bo.fechaEmbarque],
+    ['ABC12DEFG000001-2', 'BUQUE DEMO', 'V001', 'PUERTO ORIGEN PORT', 'DESTINO', 'CLIENTE DEMO, PO BOX 1, DEMO STREET, CIUDAD, PAIS', 'SAME AS CONSIGNEE', '2000 PACKAGES', 'JUGO DEMO 200 ML X 27', '22000.00 KG', '20000.00 KG', '05.01.2026']);
+  assert.ok(!/20ST|40FR/.test(bo.contenedores), bo.contenedores); // los tipos de las tarifas de demora no son del contenedor
+  // El tipo de documento sale también del nombre del archivo (el borrador no dice "BILL OF LADING").
+  const set = BL.analizarSet(BL.marcaArchivo('100001_ABC12DEFG000001-2_BL.pdf') + fx('borrador') + '\n\f\n' + BL.marcaArchivo('100001_X_FACTURA.pdf') + 'FACTURA COMERCIAL\nTOTAL CIF USD 100.00');
+  assert.deepStrictEqual(set.documentos.map((d) => d.tipo), ['bl', 'factura']);
+  assert.strictEqual(set.bls[0].datos.bl, 'ABC12DEFG000001-2');
+  console.log('OK: formatos Crowley, Puerto Rio Miami y borrador sin etiquetas');
 }

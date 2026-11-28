@@ -282,9 +282,9 @@
     for (const a of r.archivos) {
       if (/\.pdf$/i.test(a.nombre) && a.datos) {
         const t = await window.OmPDF.textoDePDF(a.datos);
-        if (t.replace(/\s/g, '').length < 40) sinTexto.push(a.nombre); else partes.push(t);
+        if (t.replace(/\s/g, '').length < 40) sinTexto.push(a.nombre); else partes.push(window.OmBL.marcaArchivo(a.nombre) + t);
       } else if (/\.txt$/i.test(a.nombre) && a.datos) {
-        partes.push(new TextDecoder().decode(a.datos));
+        partes.push(window.OmBL.marcaArchivo(a.nombre) + new TextDecoder().decode(a.datos));
       } else {
         otros.push(a.nombre);
       }
@@ -315,14 +315,14 @@
         texto = await window.OmPDF.textoDePDF(await archivo.arrayBuffer());
         estado.archivoSet = window.om.rutaDeArchivo(archivo);
         if (texto.replace(/\s/g, '').length < 40) {
-          av.textContent = 'Ese PDF parece escaneado (es una imagen y no tiene texto). Pega el texto a mano o pásaselo al chat con IA.';
+          av.textContent = 'Ese PDF parece escaneado (es una imagen y no tiene texto): Om no puede leerlo. Pega el texto a mano o pídeselo a Claude.';
           return;
         }
       } else {
         texto = await archivo.text();
         estado.archivoSet = window.om.rutaDeArchivo(archivo);
       }
-      $('#bl-texto').value = texto;
+      $('#bl-texto').value = window.OmBL.marcaArchivo(archivo.name) + texto;
       av.textContent = '';
       sacarExtracto();
     } catch (err) {
@@ -358,9 +358,9 @@
       try {
         if (/\.pdf$/i.test(a.name)) {
           const t = await window.OmPDF.textoDePDF(await a.arrayBuffer());
-          if (t.replace(/\s/g, '').length < 40) sinTexto.push(a.name); else partes.push(t);
+          if (t.replace(/\s/g, '').length < 40) sinTexto.push(a.name); else partes.push(window.OmBL.marcaArchivo(a.name) + t);
         } else if (/\.txt$/i.test(a.name)) {
-          partes.push(await a.text());
+          partes.push(window.OmBL.marcaArchivo(a.name) + (await a.text()));
         } else {
           otros.push(a.name);
         }

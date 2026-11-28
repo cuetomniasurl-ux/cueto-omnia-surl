@@ -1,0 +1,30 @@
+DEMO LINES SERVICES                                                                            BILL OF LADING                                                                       NON-NEGOTIABLE
+                                                                                             Conocimiento de Embarque
+ (2) SHIPPER (Complete Name, Address, & Zip Code) Embarcador                                   0000001 - 01        (3) BOOKING No. Reserva No.                 (3a) BILL OF LADING Conocimiento de Embarque
+ EXPORTADOR DEMO LLC                                                                                               BKG10000001                                 DEMO11112222
+ 1 DEMO STREET                                                                                                     (3b) DATE Fecha                             (3c) SCAC Code
+ DEMO CITY FL 00000
+                                                                                                                   Jan 05, 2026                                DEMO
+ (5) CONSIGNEE (Complete Name, Address, & Zip Code) Consignado a: NOT NEGOTIABLE UNLESS        0000002 - 02        (6) FORWARDING AGENT                                     FMC No.                         CHB No.
+ CONSIGNED 'TO ORDER'                                                                                              Agente Embarcador-Referencias                            0000NF
+ CLIENTE DEMO                                                                                                      AGENTE DEMO INC
+ Calle Demo s/n.
+ (7) NOTIFY PARTY (Complete Name, Address, & Zip Code) Dirigir Notificación de Llegada a:      0000002 - 02        (8) ALSO NOTIFY - ROUTING & INSTRUCTIONS
+ CLIENTE DEMO
+ Calle Demo s/n.
+ (9) VESSEL            VOYAGE               FLAG          (10) PLACE OF RECEIPT                                    (11) RELAY POINT Punto de Conexión
+ Nave                  Viaje                Bandera       * Carga Recibida en:
+ BUQUE DEMO            VOY0001              XX            Demo Lakes, FL
+                                                          (13) PORT OF LOADING Puerto de Carga                     (14) LOADING PIER / TERMINAL Muelle
+                                                          Puerto Origen, FL                                        TERMINAL DEMO INC
+ (16) PORT OF DISCHARGE Puerto de Descarga                (17) PLACE OF DELIVERY * Lugar de Entrega de la Carga    (18) ORIGINALS TO BE RELEASED AT
+ Puerto Destino                                           Puerto Destino
+                                                                                               PARTICULARS FURNISHED BY SHIPPER
+ (19) MARKS & No'S.              (20) NO. OF TRLS / CONTS.  (21) HM **    (22) DESCRIPTON OF CARGO Contenido Según Embarcador                                                   (23) WEIGHT            (24) MEASUREMENT
+ /CONTAINER No'S. Marcas y       / PKGS. No de Furgones/                                                                                                                        Libras/Kilos           Medidas
+ MSKU1234565 SOL                 1 40FT                                   500 CASE (S)                                                                                          12000.50K
+ 0000000                                                                  PRODUCTO DEMO CONGELADO                 NET WEIGHT 11000.25K
+                                                                          FREIGHT PREPAID
+                                                                          Clauses:
+                                                                          SHIPPER LOAD, COUNT, STOWAGE, WEIGHT AND TEMPERATURE.
+ (25) ** HAZARDOUS DECLARATION - I HEREBY DECLARE THAT THE CONTENTS OF THIS CONSIGNMENT ARE FULLY AND ACCURATELY DESCRIBED

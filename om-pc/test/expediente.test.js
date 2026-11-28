@@ -76,3 +76,15 @@ console.log('OK: expedientes');
     console.log('OK: carpetas de Beatriz (formato, consecutivo y sustituir)');
   })().catch((e) => { console.error(e); process.exit(1); });
 }
+
+// BL con guion ("ABC12DEFG000001-2"): encuentra su carpeta, sin confundirse con "-21" ni con el BL sin sufijo.
+{
+  const E3 = require('../expediente.js');
+  const b4 = fs.mkdtempSync(path.join(os.tmpdir(), 'om-exp4-'));
+  for (const n of ['0010 BL ABC12DEFG000001-2 JUGO CLIENTE BUQUE V1', '0011 BL ABC12DEFG000002-14 HARINA CLIENTE BUQUE V1', '0012 BL ABC12DEFG000003 ACEITE CLIENTE', '0013 BL ABCD1234567A POLLO']) fs.mkdirSync(path.join(b4, n));
+  const nom = (bl) => (E3.buscarPorBL(b4, bl) || {}).numero || null;
+  assert.deepStrictEqual(['ABC12DEFG000001-2', 'abc12defg000002-14', 'ABC12DEFG000002-1', 'ABC12DEFG000003', 'ABC12DEFG000003-2', 'ABCD1234567A', 'ABCD1234567'].map(nom),
+    ['0010', '0011', null, '0012', null, '0013', null]);
+  fs.rmSync(b4, { recursive: true });
+  console.log('OK: carpeta de un BL con guion');
+}

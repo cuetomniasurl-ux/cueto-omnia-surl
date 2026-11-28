@@ -37,12 +37,12 @@
     ['YANG MING', /YANG\s?MING/i], ['HMM', /\bHMM\b|HYUNDAI MERCHANT/i],
     ['OOCL', /\bOOCL\b/i], ['PIL', /PACIFIC INTERNATIONAL LINES/i],
     ['NIRINT', /NIRINT/i], ['MELFI', /MELFI/i], ['CROWLEY', /CROWLEY/i],
-    ['SEABOARD', /SEABOARD/i], ['HAMBURG SÜD', /HAMBURG\s?S[UÜ]D/i],
+    ['SEABOARD', /SEABOARD/i], ['HAMBURG SÜD', /HAMBURG\s?S[UÜ]D/i], ['PUERTO RIO', /PUERTO RIO MIAMI/i],
   ];
 
   // Etiquetas habituales (inglés / español). Cada una: campo, regex de etiqueta.
   const ETIQUETAS = [
-    ['bl', /(?:B\s*\/\s*L|BILL\s+OF\s+LADING|\bBL\b|CONOCIMIENTO(?:\s+DE\s+EMBARQUE)?)\s*(?:NO\.?|NUMBER|N[ºO°]\.?|#|NUM\.?|N[UÚ]MERO)\s*[:.]?/i],
+    ['bl', /(?:B\s*\/\s*L|BILL\s+OF\s+LADING|\bBL\b|CONOCIMIENTO(?:\s+DE\s+EMBARQUE)?)\s*(?:NO\b\.?|NUMBER|N[º°]\.?|#|NUM\b\.?|N[UÚ]MERO)\s*[:.]?/i],
     ['embarcador', /(?:SHIPPER|EXPORTER|EMBARCADOR|EXPORTADOR|REMITENTE)\b[^\n:]*:?/i],
     ['consignatario', /(?:CONSIGNEE|CONSIGNATARIO)\b[^\n:]*:?/i],
     ['notificar', /(?:NOTIFY\s+PARTY|NOTIFY|NOTIFICAR(?:\s+A)?)\b[^\n:]*:?/i],
@@ -51,7 +51,7 @@
     ['puertoCarga', /(?:PORT\s+OF\s+LOADING|POL|PUERTO\s+DE\s+(?:CARGA|EMBARQUE))\s*[:.]?/i],
     ['puertoDescarga', /(?:PORT\s+OF\s+DISCHARGE|POD|PUERTO\s+DE\s+(?:DESCARGA|DESTINO))\s*[:.]?/i],
     ['lugarEntrega', /(?:PLACE\s+OF\s+DELIVERY|FINAL\s+DESTINATION|LUGAR\s+DE\s+ENTREGA)\s*[:.]?/i],
-    ['descripcion', /(?:DESCRIPTION\s+OF\s+(?:GOODS|PACKAGES\s+AND\s+GOODS)|DESCRIPCI[OÓ]N(?:\s+DE\s+LA\s+MERCANC[IÍ]A)?|SAID\s+TO\s+CONTAIN|STC)\s*[:.]?/i],
+    ['descripcion', /(?:DESCRIPT?I?ON\s+OF\s+(?:GOODS|PACKAGES\s+AND\s+GOODS|CARGO|COMMODITIES)|DESCRIPCI[OÓ]N(?:\s+DE\s+LA\s+MERCANC[IÍ]A)?|SAID\s+TO\s+CONTAIN|STC)\s*[:.]?/i],
     ['fechaEmbarque', /(?:SHIPPED\s+ON\s+BOARD(?:\s+DATE)?|ON\s+BOARD\s+DATE|LADEN\s+ON\s+BOARD|FECHA\s+DE\s+EMBARQUE)\s*[:.]?/i],
     ['emision', /(?:PLACE\s+AND\s+DATE\s+OF\s+ISSUE|DATE\s+OF\s+ISSUE|LUGAR\s+Y\s+FECHA\s+DE\s+EMISI[OÓ]N|FECHA\s+DE\s+EMISI[OÓ]N)\s*[:.]?/i],
   ];
@@ -186,14 +186,175 @@
     return v == null ? null : m[2] && /^L/i.test(m[2]) ? v * 0.45359237 : v;
   };
 
+  // ---------- Formularios con casillas numeradas: "(3a) BILL OF LADING", "5a. B/L NUMBER", "12. VESSEL" ----------
+  // Cada casilla manda sobre lo que hay debajo en su columna, hasta la siguiente casilla de esa columna.
+  const RE_NUM_ETQ = /^\(?\d{1,2}[a-z]?[).]\s*[A-Za-z*]/;
+  const SUBETIQUETAS = /^(?:VOYAGE|VOY\.?\s*NO|FLAG|FMC\s+No|CHB\s+No|NUMBER$|OF PACKAGES|GROSS WEIGHT|MEASUREMENT|DESCRIPTION OF|MARKS AND NUMBERS)/i;
+  // Traducciones y textos de casilla que no son datos.
+  const ETIQUETA_SUELTA = /^(?:Nave|Viaje|Bandera|Conocimiento de Embarque|Reserva No\.?|Fecha|Embarcador|Consignado a:?|Agente Embarcador.*|Dirigir Notificaci[oó]n.*|Tambi[eé]n Notificar.*|Puerto de (?:Carga|Descarga|Descargue)|\* ?Lugar de Entrega.*|Lugar de Entrega.*|Carga Recibida en:?|\* Carga Recibida en:?|Muelle|Tipo de movimiento|Originales para Entregarse en|Punto de Conexi[oó]n|Marcas y|N[uú]meros|Bultos|Libras\/Kilos|Medidas|Contenido Seg[uú]n Embarcador|\/ ?PKGS\.? No de Furgones\/?|\/CONTAINER No'S\.? Marcas y|CONSIGNED 'TO ORDER'|\(Name and address.*\)|\(Vessel (?:and air )?only\)|\(Kilos\) \(\d+\)|\(\d+\)|OF PACKAGES \(\d+\)|GOODS Lugar y Pais de Origen|Referencias de Exportaci[oó]n|PARTICULARS FURNISHED BY SHIPPER|Yes|No|\d{7} - \d{2})$/i;
+
+  function camposNumerados(lineas) {
+    const filas = lineas.map(segmentos);
+    const etiquetas = [];
+    filas.forEach((segs, i) => {
+      const num = segs.filter((x) => RE_NUM_ETQ.test(x.txt));
+      const sub = segs.filter((x) => SUBETIQUETAS.test(x.txt));
+      // Fila de casillas: con alguna numerada, o una cabecera de tabla ("MARKS…  DESCRIPTION OF…  GROSS WEIGHT").
+      if (!num.length && sub.length < 2) return;
+      const labs = segs.filter((x) => RE_NUM_ETQ.test(x.txt) || SUBETIQUETAS.test(x.txt));
+      // Columna de cada casilla: desde donde acaba la anterior hasta donde empieza la siguiente.
+      labs.forEach((l, k) => etiquetas.push({ fila: i, ini: l.ini, colIni: k ? labs[k - 1].fin + 1 : l.ini, finCol: k + 1 < labs.length ? labs[k + 1].ini : Infinity, txt: l.txt }));
+    });
+    if (etiquetas.filter((e) => RE_NUM_ETQ.test(e.txt)).length < 6) return null;
+    const esEtiqueta = (i, x) => etiquetas.some((e) => e.fila === i && e.ini === x.ini);
+    const valores = (e, max) => {
+      const out = [];
+      for (let j = e.fila + 1; j < filas.length && out.length < max; j++) {
+        // Otra casilla que tapa el comienzo de esta columna: se acabó.
+        if (etiquetas.some((o) => o.fila === j && o.ini <= e.ini + 3 && o.finCol > e.ini)) break;
+        for (const x of filas[j]) {
+          if (x.ini < e.colIni - 6 || x.ini >= e.finCol || esEtiqueta(j, x)) continue;
+          const v = limpiar(x.txt);
+          if (!v || ETIQUETA_SUELTA.test(v) || RUIDO.test(v)) continue;
+          out.push(v);
+        }
+      }
+      return out;
+    };
+    const MAPA = [
+      ['bl', /B\s*\/\s*L\s*(?:NUMBER|NO)|^\(?\d+[a-z]?[).]\s*BILL OF LADING/i, 1],
+      ['booking', /BOOKING/i, 1],
+      ['embarcador', /SHIPPER|EXPORTER/i, 5],
+      ['consignatario', /CONSIGNEE/i, 5],
+      ['notificar', /^\(?\d+[a-z]?[).]\s*NOTIFY PARTY/i, 5],
+      ['buque', /\bVESSEL\b(?!.*AIR)(?!.*ONLY)/i, 1],
+      ['viaje', /^VOYAGE|\bVOYAGE\b/i, 1],
+      ['puertoCarga', /PORT OF LOADING/i, 1],
+      ['puertoDescarga', /PORT OF DISCHARGE/i, 1],
+      ['lugarEntrega', /PLACE OF DELIVERY/i, 1],
+      ['descripcion', /DESCRIPT?I?ON OF (?:CARGO|COMMODITIES|GOODS)/i, 30],
+      ['peso', /^\(?\d+[a-z]?[).]?\s*(?:GROSS\s+)?WEIGHT|^GROSS WEIGHT/i, 30],
+      ['fecha', /^\(?\d+[a-z]?[).]\s*DATE\b/i, 1],
+    ];
+    const r = {};
+    for (const [campo, re, max] of MAPA) {
+      const e = etiquetas.find((x) => re.test(x.txt) && !(campo === 'buque' && /FOREIGN|UNLOADING/i.test(x.txt)) &&
+        !(['embarcador', 'consignatario', 'booking'].includes(campo) && /\bREF\b/i.test(x.txt)));
+      if (e) r[campo] = valores(e, max);
+    }
+    return r;
+  }
+
+  // Números con espacios metidos por el PDF ("2 9 1 45.76", "7 8.525 ,000") se juntan.
+  const juntarCifras = (s) => String(s).replace(/(\d)\s+(?=[\d.,])/g, '$1').replace(/([.,])\s+(?=\d)/g, '$1');
+  const UNIDAD_BULTO = 'PACKAGES|PKGS?|CARTONS|CTNS?|CASES?(?:\s*\(S\))?|CAS|PALLETS|PLTS?|BULTOS|BAGS|SACOS|CAJAS|BOXES|ROLLS|DRUMS|UNITS|PCS';
+  const normalUnidad = (u) => { const x = u.toUpperCase().replace(/\s*\(S\)/, ''); return /^CAS(E)?$|^CASES$/.test(x) ? 'CASES' : x; };
+  const kg = (v) => v.toFixed(2) + ' KG';
+
+  // Totales del BL: si trae "TOTAL…", manda; si hay varios contenedores, se suman sus cifras.
+  function totales(t, nCont) {
+    const tj = juntarCifras(t);
+    const r = {};
+    const totB = tj.match(new RegExp('TOTAL(?:\\s+NUMBER)?(?:\\s+(?:NO\\.?\\s+)?OF)?[^\\d\\n]{0,20}(\\d[\\d.,]*)\\s*(' + UNIDAD_BULTO + ')\\b', 'i'));
+    if (totB) r.bultos = aNumero(totB[1]) + ' ' + normalUnidad(totB[2]);
+    else {
+      const re = new RegExp('(?<![\\w.,])(\\d[\\d,.]*)\\s*(' + UNIDAD_BULTO + ')\\b', 'gi');
+      const todos = [...tj.matchAll(re)];
+      if (todos.length > 1 && todos.length === nCont) {
+        r.bultos = todos.reduce((a, m) => a + aNumero(m[1]), 0) + ' ' + normalUnidad(todos[0][2]);
+      }
+    }
+    const totP = tj.match(/TOTAL(?:\s+GROSS(?:\s+WEIGHT)?)?\s*:\s*(\d[\d.,]*)\s*(KGS?|KILOS)\b/i);
+    if (totP) r.pesoBruto = kg(aNumero(totP[1]));
+    const netos = [...tj.matchAll(/N\s?E\s?T\s+W\s?E\s?I\s?G\s?H\s?T\s*:?\s*(\d[\d.,]*)\s*(KGS?|K\b|LBS?|L\b)/gi)];
+    if (netos.length > 1 && netos.length === nCont && netos.every((m) => /^K/i.test(m[2]))) r.pesoNeto = kg(netos.reduce((a, m) => a + aNumero(m[1]), 0));
+    return r;
+  }
+
+  // Limpia la descripción: fuera tipos de contenedor, "Case", STC, pesos, cláusulas; sin repetir.
+  function limpiarDescripcion(lineasDesc) {
+    const fuera = /^(?:\d+\s*(?:FT\.?|')?\s*(?:FT\.?\s*)?(?:HIGH CUBE|HC|DC|DV|GP|RF|RH|REEFER|STANDARD)\b.*|\d+\s*FT\.?|FT\.? HIGH CUBE|HIGH CUBE|CASE|CASES|CAS|REEFER CONTAINER.*|\d+\s*'?\s*REEFER CONTAINER.*|.*S\.L\.W\.C\.?|TEMP:.*|SN:.*|-|\.|FREIGHT (?:PREPAID|COLLECT)|CLAUSES:?|TOTAL WT:.*|ITN.*|HTS:.*|HS CODE.*)$/i;
+    const vistos = new Set();
+    const out = [];
+    const generico = []; // "STC: FOODSTUFF": categoría general, va detrás del producto concreto
+    for (let x of lineasDesc) {
+      if (/^CLAUSES:?$|^SHIPPER LOAD|^THESE COMMODITIES|^FOR SHIPMENTS|^READ CLAUSE|^DECLARED VALUE|^CARRIER HAS/i.test(x) || x.length > 80) break;
+      const esStc = /^(?:STC|S\.T\.C\.?)\b/i.test(x);
+      if (/^\d[\d.,\s]*\s*(?:KGS?|LBS?|K|L)$/i.test(juntarCifras(x))) continue;
+      x = x.replace(/(?:^|\s+)\d*\s*N\s?E\s?T\s+W\s?E\s?I\s?G\s?H\s?T?\b.*$/i, '')
+        .replace(/\s+\d[\d.,]*\s*(?:KGS?|LBS?)$/i, '')
+        .replace(/^(?:STC|S\.T\.C\.?)\s*:?\s*/i, '')
+        .replace(new RegExp('^\\d[\\d.,]*\\s*(?:' + UNIDAD_BULTO + ')\\b\\s*(?:OF\\s+)?', 'i'), '')
+        .trim();
+      if (!x || fuera.test(x) || /^[A-Z]{4}\s?\d{6}-?\d/.test(x)) continue;
+      const k = x.toUpperCase();
+      if (vistos.has(k)) continue;
+      vistos.add(k);
+      (esStc ? generico : out).push(x);
+    }
+    return out.concat(generico);
+  }
+
+  // BL "borrador" sin etiquetas (p. ej. exportador turco: "SIDRA AHLAM / HMS2603", "3X20DC SAID TO CONTAIN:").
+  function plantillaSinEtiquetas(lineas) {
+    const iStc = lineas.findIndex((l) => /^\s*\d+\s*X\s*\d{2}\s*'?(?:DC|HC|GP|DV|RF|ST)\s+SAID TO CONTAIN/i.test(l));
+    if (iStc < 0) return null;
+    const r = {};
+    // Buque / viaje y puertos: las dos líneas de arriba.
+    let iBv = -1;
+    for (let i = iStc - 1; i >= Math.max(0, iStc - 4); i--) if (/\S\s\/\s\S/.test(lineas[i])) { iBv = i; break; }
+    if (iBv >= 0) {
+      const segs = segmentos(lineas[iBv]);
+      const bv = segs[0].txt.split(/\s\/\s/);
+      r.buque = limpiar(bv[0]); r.viaje = limpiar(bv[1] || '');
+      if (segs[1]) r.puertoCarga = limpiar(segs[1].txt);
+      const sig = segmentos(lineas[iBv + 1] || '').map((x) => limpiar(x.txt.replace(/^FINAL PORT\s*:\s*/i, '')));
+      if (sig.length) { r.puertoDescarga = sig[0]; r.lugarEntrega = sig[sig.length - 1]; }
+    }
+    // Bloques de la columna izquierda de arriba: embarcador, consignatario, notificar.
+    const izq = [];
+    for (let i = 0; i < (iBv >= 0 ? iBv : iStc); i++) {
+      const sg = segmentos(lineas[i]).filter((x) => x.ini < 50);
+      izq.push(sg.length ? limpiar(sg[0].txt) : '');
+    }
+    const bloques = [];
+    let act = [];
+    for (const v of izq) {
+      if (!v || v === '/') { if (act.length) { bloques.push(act); act = []; } continue; }
+      act.push(v);
+    }
+    if (act.length) bloques.push(act);
+    if (bloques[0]) r.embarcador = bloques[0].slice(0, 5).join(', ');
+    const resto = bloques.slice(1).flat();
+    const iSame = resto.findIndex((x) => /^SAME AS CONSIGNEE$/i.test(x));
+    if (iSame >= 0) { r.consignatario = resto.slice(0, iSame).slice(0, 6).join(', '); r.notificar = 'SAME AS CONSIGNEE'; }
+    else if (bloques[1]) r.consignatario = bloques[1].slice(0, 6).join(', ');
+    // Descripción: tras la línea de totales, hasta el HS CODE.
+    const iTot = lineas.findIndex((l, i) => i > iStc && /TOTAL NUMBER OF/i.test(l));
+    if (iTot >= 0) {
+      const d = [];
+      for (let i = iTot + 1; i < lineas.length && d.length < 3; i++) {
+        const v = limpiar(lineas[i]);
+        if (!v) continue;
+        if (/HS CODE|FCL|SHIPPED ON BOARD|FREIGHT/i.test(v)) break;
+        d.push(v);
+      }
+      r.descripcion = d.join(', ');
+    }
+    return r;
+  }
+
   function analizar(texto) {
-    const t = String(texto || '').replace(/\r/g, '');
+    // "1450 CASE (S)" (Crowley) = 1450 CASES; mismo largo para no mover las columnas.
+    const t = quitarMarcas(String(texto || '').replace(/\r/g, '')).replace(/\bCASE\s?\(S\)/gi, (m) => 'CASES'.padEnd(m.length, ' '));
     const lineas = t.split('\n');
     const r = {};
     CAMPOS.forEach(([k]) => { r[k] = ''; });
 
     // Un número de BL tiene que tener cifras (no vale "MO DAY YEAR" ni otra cabecera).
-    const pareceNumeroBL = (v) => /[A-Z0-9][A-Z0-9\-\/]{5,}/i.test(v) && /\d{4,}/.test(v.replace(/\D/g, ''));
+    // …y letras, o al menos 9 cifras (un "0108668 - 01" es un código de cliente, no un BL).
+    const pareceNumeroBL = (v) => /[A-Z0-9][A-Z0-9\-\/]{5,}/i.test(v) && /\d{4,}/.test(v.replace(/\D/g, '')) &&
+      (/[A-Z]/i.test(v.replace(/\s+-\s+\d+$/, '')) || /\d{9,}/.test(v.replace(/\D/g, '')));
     const VALIDOS = { bl: pareceNumeroBL };
     const partesDe = {};
     ETIQUETAS.forEach(([campo, re]) => {
@@ -206,13 +367,13 @@
     // BL: quedarse con el primer token alfanumérico largo con cifras.
     if (r.bl) {
       const m = r.bl.match(/[A-Z0-9][A-Z0-9\-\/]{5,}/gi);
-      const bueno = (m || []).find((x) => /\d{4,}/.test(x));
+      const bueno = (m || []).find((x) => /\d{4,}/.test(x) && (/[A-Z]/i.test(x) || /\d{9,}/.test(x)));
       r.bl = bueno ? bueno.toUpperCase() : '';
     }
     // Si no apareció junto a su etiqueta: un número con forma de BL (4-5 letras + 6 o más cifras),
     // que no sea un contenedor válido.
     if (!r.bl) {
-      const reNum = /\b([A-Z]{4,5}\d{6,}[A-Z]?)\b/g;
+      const reNum = /\b([A-Z]{4,5}\d{6,}[A-Z]?|[A-Z]{2,4}\d{2}[A-Z]{2,5}\d{5,}(?:-\d{1,3})?)\b/g;
       let mb;
       while ((mb = reNum.exec(t.toUpperCase()))) {
         if (!/^[A-Z]{3}[UJZ]\d{7}$/.test(mb[1])) { r.bl = mb[1]; break; }
@@ -252,7 +413,9 @@
     let m;
     RE_CONTENEDOR.lastIndex = 0;
     while ((m = RE_CONTENEDOR.exec(t))) conts.push(m[1] + m[2] + m[3]);
-    const tipos = unicos((t.match(RE_TIPO) || []).map((x) => x.replace(/[\s']/g, '').toUpperCase()));
+    // Tipos de contenedor: solo de las líneas que llevan un contenedor (no de las tarifas de demora).
+    const lineasCont = lineas.filter((l) => new RegExp(RE_CONTENEDOR.source).test(l)).join('\n');
+    const tipos = unicos((lineasCont.match(RE_TIPO) || []).map((x) => x.replace(/[\s']/g, '').toUpperCase()));
     const contUnicos = unicos(conts)
       .filter((c) => c !== r.bl)
       .map((c) => (contenedorValido(c) ? c : c + ' ⚠ revisar dígito'));
@@ -265,7 +428,7 @@
     while ((m = reSeal.exec(t))) precintos.push(m[1].toUpperCase());
     r.precintos = unicos(precintos).join(', ');
 
-    r.bultos = numero(t, 'PACKAGES|PKGS?|CARTONS|CTNS?|CASES|PALLETS|PLTS?|BULTOS|BAGS|SACOS|CAJAS|BOXES|ROLLS|DRUMS|UNITS|PCS');
+    r.bultos = numero(t, 'PACKAGES|PKGS?|CARTONS|CTNS?|CASES|CASE\\s*\\(S\\)|PALLETS|PLTS?|BULTOS|BAGS|SACOS|CAJAS|BOXES|ROLLS|DRUMS|UNITS');
     r.pesoBruto = numero(t, 'KGS?|KILOS|KILOGRAMS|K').replace(/ K$/, ' KG') || numero(t, 'LBS');
     r.pesoNeto = pesoNetoDe(t);
     // En libras, se añade su equivalente en kilos para cotejar de un vistazo.
@@ -283,8 +446,46 @@
     }
     r.volumen = numero(t, 'CBM|M3|M³|CUBIC METERS');
 
-    if (/FREIGHT\s+PREPAID|FLETE\s+PAGADO|\bPREPAID\b/i.test(t)) r.flete = 'PREPAID';
+    if (/FREIGHT\s+PREPAID|FLETE\s+PAGADO|\bPREPAID\b|F\s?R\s?E\s?I\s?G\s?H\s?T\s+P\s?R\s?E\s?P\s?A\s?I\s?D/i.test(t)) r.flete = 'PREPAID';
     else if (/FREIGHT\s+COLLECT|FLETE\s+(?:POR\s+COBRAR|A\s+PAGAR)|\bCOLLECT\b/i.test(t)) r.flete = 'COLLECT';
+
+    // Formularios de casillas numeradas (Crowley, Puerto Rio Miami…): mandan sobre la lectura general.
+    const num = camposNumerados(lineas);
+    if (num) {
+      const uno = (k) => (num[k] && num[k][0]) || '';
+      if (num.bl && num.bl.length) { const b = num.bl.find(pareceNumeroBL); if (b) r.bl = b.match(/[A-Z0-9][A-Z0-9\-\/]{5,}/i)[0].toUpperCase(); }
+      if (uno('booking')) r.booking = uno('booking').replace(/\s+/g, '').toUpperCase();
+      for (const k of ['embarcador', 'consignatario', 'notificar']) if (num[k] && num[k].length) r[k] = num[k].join(', ');
+      if (uno('buque')) {
+        // "QUETZAL  CUB6129  LR" en una línea: el viaje lo da su casilla.
+        r.buque = uno('buque').replace(/\.$/, '');
+        r.viaje = uno('viaje').replace(/\.$/, '') || r.viaje;
+      }
+      for (const k of ['puertoCarga', 'puertoDescarga', 'lugarEntrega']) if (uno(k)) r[k] = uno(k);
+      if (num.descripcion && num.descripcion.length) {
+        const d = limpiarDescripcion(num.descripcion);
+        if (d.length) r.descripcion = d.slice(0, 3).join(', ');
+      }
+      if (num.peso && num.peso.length) {
+        const pesos = num.peso.map(juntarCifras).map((x) => x.match(/^(\d[\d.,]*)\s*(KGS?|K|KG|LBS?|L)\b/i)).filter(Boolean);
+        if (pesos.length) {
+          const enKg = pesos.every((m) => /^K/i.test(m[2]));
+          const total = pesos.reduce((a, m) => a + aNumero(m[1]), 0);
+          r.pesoBruto = enKg ? kg(total) : total.toFixed(2) + ' LBS (' + new Intl.NumberFormat('es-ES', { useGrouping: 'always', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(total * 0.45359237) + ' KG)';
+        }
+      }
+      if (!r.emision && /\b(?:[A-Z][a-z]{2}\.? \d{1,2},? \d{4}|\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-\d{2}-\d{2})\b/.test(uno('fecha'))) r.emision = uno('fecha');
+    }
+    // BL borrador sin etiquetas.
+    if (!num) {
+      const pl = plantillaSinEtiquetas(lineas);
+      if (pl) for (const [k, v] of Object.entries(pl)) if (v) r[k] = v;
+    }
+    // Varios contenedores: totales.
+    const nCont = (r.contenedores.match(/[A-Z]{4}\d{7}/g) || []).length;
+    const tot = totales(t, nCont);
+    for (const [k, v] of Object.entries(tot)) if (v) r[k] = v;
+    if (r.bultos) r.bultos = r.bultos.replace(/\s+(CASE|CAS)$/i, ' CASES').replace(/\s*\(S\)$/i, '');
 
     return r;
   }
@@ -338,7 +539,26 @@
     return resto.length <= 25 && !/^(?:NO\b|N[ºO°]|#|NUMBER|NUM|:)/i.test(resto);
   }
 
+  // Cada archivo del set lleva delante su nombre; los de la proveedora dicen qué son
+  // ("100637_SDR26TRCU104928-2_BL.pdf", "…_FACTURA.pdf", "…_PL.pdf", "…_CERTIFICADO_DE_CALIDAD.pdf").
+  const RE_MARCA = /^«ARCHIVO: (.+)»$/m;
+  const marcaArchivo = (nombre) => '«ARCHIVO: ' + String(nombre).replace(/[«»\n]/g, '') + '»\n';
+  const quitarMarcas = (t) => String(t).replace(/^«ARCHIVO: .+»\n?/gm, '');
+  function tipoPorNombre(nombre) {
+    const n = String(nombre).toUpperCase().replace(/\.[A-Z0-9]+$/, '');
+    if (/(?:^|[_\s-])(?:BL|B-L|BILL[_\s-]?OF[_\s-]?LADING|CONOCIMIENTO)$/.test(n)) return 'bl';
+    if (/(?:^|[_\s-])(?:FACTURA|INVOICE|FAC)$/.test(n)) return 'factura';
+    if (/(?:^|[_\s-])(?:PL|PACKING(?:[_\s-]?LIST)?|LISTA[_\s-]DE[_\s-]EMPAQUE)$/.test(n)) return 'packing';
+    if (/CERTIFICADO[_\s-]DE[_\s-]CALIDAD|QUALITY/.test(n)) return 'calidad';
+    if (/CERTIFICADO[_\s-]DE[_\s-]ORIGEN|ORIGIN/.test(n)) return 'origen';
+    if (/OFERTA/.test(n)) return 'oferta';
+    return null;
+  }
+
   function tipoDe(trozo) {
+    const marca = trozo.match(RE_MARCA);
+    if (marca && tipoPorNombre(marca[1])) return tipoPorNombre(marca[1]);
+    trozo = quitarMarcas(trozo);
     const lineasCabeza = trozo.split('\n').filter((l) => l.trim()).slice(0, 10);
     // Primero, un título de verdad (en su propia columna); el BL siempre gana.
     const titulos = [];
@@ -507,6 +727,7 @@
   // Resultado: { documentos: [{tipo, nombre, paginas, datos}], bls: [{datos, notas}] }
   function analizarSet(texto) {
     const t = String(texto || '').replace(/\r/g, '');
+    const sinMarcas = quitarMarcas(t);
     const docs = [];
     trozos(t).forEach((trozo) => {
       const tipo = tipoDe(trozo);
@@ -529,9 +750,9 @@
     const hayBL = docs.some((d) => d.tipo === 'bl');
     if (!hayBL) {
       // Sin título reconocible: se trata todo como BL (comportamiento de siempre).
-      return { documentos: [], bls: analizarVarios(t).map((datos) => ({ datos, notas: [] })) };
+      return { documentos: [], bls: analizarVarios(sinMarcas).map((datos) => ({ datos, notas: [] })) };
     }
-    docs.forEach((d) => { d.nombre = NOMBRE_DOC[d.tipo] || 'Otro documento'; d.datos = datosDoc(d.tipo, d.texto); });
+    docs.forEach((d) => { d.texto = quitarMarcas(d.texto); d.nombre = NOMBRE_DOC[d.tipo] || 'Otro documento'; d.datos = datosDoc(d.tipo, d.texto); });
     const bls = [];
     docs.filter((d) => d.tipo === 'bl').forEach((d) => analizarVarios(d.texto).forEach((datos) => bls.push(datos)));
     return {
@@ -639,7 +860,7 @@
     return datos;
   }
 
-  const api = { diferencias, leerExtractoGuardado, MONEDAS, monedaDe, cifDeFacturas, comision, productoCorto, analizarSet, formatearCotejo, aNumero, contenedorValido, CAMPOS, analizar, analizarVarios, formatear, formatearVarios, pareceBL };
+  const api = { marcaArchivo, quitarMarcas, diferencias, leerExtractoGuardado, MONEDAS, monedaDe, cifDeFacturas, comision, productoCorto, analizarSet, formatearCotejo, aNumero, contenedorValido, CAMPOS, analizar, analizarVarios, formatear, formatearVarios, pareceBL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OmBL = api;
 })(typeof window !== 'undefined' ? window : globalThis);
