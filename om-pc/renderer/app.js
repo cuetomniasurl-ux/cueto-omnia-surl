@@ -393,7 +393,8 @@
         existente.datos = { ...a.datos };
         existente.notas = a.notas || existente.notas || [];
         // El % se fija la primera vez que el BL tiene CIF; cambiar el % en Ajustes no altera deudas ya creadas.
-        if (a.cif) existente.cif = { valor: a.cif.valor, moneda: a.cif.moneda || 'USD', fuente: a.cif.fuente || '', pct: (existente.cif && existente.cif.pct != null) ? existente.cif.pct : porcentaje() };
+        if (a.cif) existente.cif = { valor: a.cif.valor, moneda: a.cif.moneda || 'USD', fuente: a.cif.fuente || '', pct: (existente.cif && existente.cif.pct != null) ? existente.cif.pct : porcentaje(), manual: true };
+        existente.conSet = true; // revisado en la app: una carga nueva de Claude ya no lo sustituye
         // La casilla ya viene con el cliente asignado; si Beatriz la vacía, el BL queda sin cliente.
         existente.cliente = String(a.cliente || '').trim();
         existente.actualizado = Date.now();
@@ -781,7 +782,7 @@
       const d = estado.datos;
       planImport = window.OmImportar.planificar({
         extractos: d.extractos, bookings: d.bookings, deudas: d.deudas, pagos: d.pagos, contenedores: d.contenedores, clientes: d.ajustes.clientes || [],
-      }, p);
+      }, p, null, { reemplazar: $('#im-reemplazar').checked });
       $('#im-resumen-texto').textContent = 'Paquete de Claude' + (p.generado ? ' (' + p.generado + ')' : '') + ':\n\n' + window.OmImportar.resumenTexto(planImport.resumen);
       $('#im-resumen').hidden = false;
     } catch (err) {
@@ -801,7 +802,8 @@
     planImport = null;
     $('#im-resumen').hidden = true;
     $('#im-texto').value = '';
-    $('#im-aviso').textContent = '✔ Importado: ' + r.bls.nuevos + ' BL, ' + r.bookings.nuevos + ' bookings, ' + r.deudas.nuevas + ' deudas, ' + r.pagos.nuevos + ' pagos, ' + r.contenedores.nuevos + ' contenedores. Copia de seguridad previa: ' + copia;
+    $('#im-reemplazar').checked = false;
+    $('#im-aviso').textContent = (r.quitados ? '✔ Carga anterior sustituida. ' : '✔ Importado: ') + r.bls.nuevos + ' BL, ' + r.bookings.nuevos + ' bookings, ' + r.deudas.nuevas + ' deudas, ' + r.pagos.nuevos + ' pagos, ' + r.contenedores.nuevos + ' contenedores. Copia de seguridad previa: ' + copia;
     pintarListaClientes();
     aviso('Paquete importado');
   });

@@ -40,7 +40,7 @@
     const x = datos().extractos.find((y) => y.id === id);
     if (!x) return;
     const pct = x.cif && x.cif.pct != null ? x.cif.pct : A.porcentaje();
-    x.cif = { ...(x.cif || {}), valor, moneda, pct };
+    x.cif = { ...(x.cif || {}), valor, moneda, pct, manual: true };
     x.actualizado = Date.now();
     A.guardar({ extractos: datos().extractos });
     pintar();
@@ -103,7 +103,7 @@
       if (!v || v <= 0) { A.aviso('Importe no válido'); imp.value = String(c.aPagar).replace('.', ','); return; }
       if (v === c.aPagar && mon.value === c.moneda) return;
       if (c.pagado && mon.value !== c.moneda) { A.aviso('Tiene pagos en ' + c.moneda + ': no se puede cambiar la moneda'); mon.value = c.moneda; return; }
-      d.importe = v; d.moneda = mon.value; d.actualizado = Date.now();
+      d.importe = v; d.moneda = mon.value; d.actualizado = Date.now(); d.editadoAMano = true;
       A.guardar({ deudas: deudas() });
       pintar();
     };

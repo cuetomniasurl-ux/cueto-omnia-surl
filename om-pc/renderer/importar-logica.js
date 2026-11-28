@@ -53,8 +53,11 @@
     'contenedores', 'precintos', 'bultos', 'descripcion', 'pesoBruto', 'volumen', 'flete', 'fechaEmbarque', 'emision', 'booking'];
 
   // Calcula qué se añade y qué se completa, sin tocar los datos. Devuelve el resultado listo para guardar.
-  function planificar(actual, paquete, ahoraMs) {
+  // opciones.reemplazar: corrige una carga anterior. Quita lo que vino de paquetes de Claude
+  // (importado) y no se tocó en la app, y carga el paquete nuevo como si fuera el primero.
+  function planificar(actual, paquete, ahoraMs, opciones) {
     const ya = ahoraMs || Date.now();
+    const reemplazar = !!(opciones && opciones.reemplazar);
     const d = {
       extractos: (actual.extractos || []).map((x) => ({ ...x, datos: { ...x.datos } })),
       bookings: (actual.bookings || []).map((b) => ({ ...b })),
@@ -63,9 +66,39 @@
       contenedores: (actual.contenedores || []).map((c) => ({ ...c, pasos: { ...(c.pasos || {}) }, cambios: [...(c.cambios || [])] })),
       clientes: [...(actual.clientes || [])],
     };
-    const r = { bls: { nuevos: 0, completados: 0 }, bookings: { nuevos: 0, completados: 0 }, deudas: { nuevas: 0, repetidas: 0 }, pagos: { nuevos: 0, repetidos: 0 }, contenedores: { nuevos: 0, completados: 0 }, avisos: [] };
+    const r = { quitados: null, bls: { nuevos: 0, completados: 0 }, bookings: { nuevos: 0, completados: 0 }, deudas: { nuevas: 0, repetidas: 0 }, pagos: { nuevos: 0, repetidos: 0 }, contenedores: { nuevos: 0, completados: 0 }, avisos: [] };
     let sec = 0;
     const id = (pre) => pre + '-IMP-' + ya.toString(36) + '-' + (sec++).toString(36);
+
+    if (reemplazar) {
+      const q = { bls: 0, deudas: 0, pagos: 0, bookings: 0 };
+      // Cuentas con pagos aplicados (por id de deuda): esas no se quitan.
+      const conPago = new Set();
+      for (const p of d.pagos) for (const a of p.aplicaciones || []) { if (a.deuda) conPago.add(a.deuda); if (a.bl) conPago.add('BL:' + up(a.bl)); }
+      const blsPaquete = new Set((paquete.bls || []).map((b) => up(b.bl)).filter(Boolean));
+      d.extractos = d.extractos.filter((x) => {
+        if (!x.importado || x.conSet || x.expediente) return true;
+        const bl = up(x.datos.bl);
+        if (blsPaquete.has(bl)) {
+          // Sigue en el paquete: se rehace con sus datos (el cliente que pusiste se queda).
+          x.datos = { bl };
+          if (!(x.cif && x.cif.manual)) x.cif = { valor: null, moneda: 'USD', pct: 6 };
+          return true;
+        }
+        if (conPago.has('BL:' + bl)) { r.avisos.push('El BL ' + bl + ' ya no viene en el paquete pero tiene pagos: se queda.'); return true; }
+        q.bls++;
+        return false;
+      });
+      d.deudas = d.deudas.filter((x) => {
+        if (!x.importado || x.editadoAMano) return true;
+        if (conPago.has(x.id)) { r.avisos.push('La cuenta «' + (x.concepto || x.bl) + '» tiene pagos: se queda como estaba.'); return true; }
+        q.deudas++;
+        return false;
+      });
+      d.pagos = d.pagos.filter((x) => { if (x.importado) { q.pagos++; return false; } return true; });
+      d.bookings = d.bookings.filter((x) => { if (x.importado) { q.bookings++; return false; } return true; });
+      r.quitados = q;
+    }
 
     // BL
     for (const b of paquete.bls || []) {
@@ -187,6 +220,7 @@
 
   function resumenTexto(r) {
     const l = [];
+    if (r.quitados) l.push('Se quita la carga anterior: ' + r.quitados.bls + ' BL, ' + r.quitados.deudas + ' deudas, ' + r.quitados.pagos + ' pagos, ' + r.quitados.bookings + ' bookings (lo que hiciste en la app se queda).', '');
     l.push('BL: ' + r.bls.nuevos + ' nuevos, ' + r.bls.completados + ' completados');
     l.push('Bookings: ' + r.bookings.nuevos + ' nuevos, ' + r.bookings.completados + ' completados');
     l.push('Deudas: ' + r.deudas.nuevas + ' nuevas' + (r.deudas.repetidas ? ', ' + r.deudas.repetidas + ' ya estaban' : ''));

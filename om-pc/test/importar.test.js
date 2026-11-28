@@ -107,3 +107,37 @@ assert.strictEqual(I.paqueteDeTexto('{"otra":"cosa"}'), null);
 // Un JSON solo con bls/bookings (sin fechas) no genera parte: solo da de alta.
 assert.strictEqual(I.jsonAParte({ bls: [{ bl: 'A', buque: 'X', viaje: '1' }], bookings: [{ numero: '9' }] }), '');
 console.log('OK: Actualizar con JSON');
+
+// Sustituir la carga anterior: quita lo importado sin tocar lo hecho en la app.
+{
+  const antes = {
+    extractos: [
+      { id: 'x1', importado: true, cliente: 'Cogru', datos: { bl: 'IMP1', buque: 'VIEJO' }, cif: { valor: 1000, moneda: 'USD', pct: 6 } },
+      { id: 'x2', importado: true, datos: { bl: 'IMP2' }, cif: { valor: 500, moneda: 'USD', pct: 6 } },
+      { id: 'x3', importado: true, conSet: true, datos: { bl: 'SET1' }, cif: { valor: 9, moneda: 'USD', pct: 6, manual: true } },
+      { id: 'x4', datos: { bl: 'MANUAL1' }, cif: { valor: 7, moneda: 'USD', pct: 6 } },
+    ],
+    deudas: [
+      { id: 'd1', importado: true, tipo: 'otra', concepto: 'Almacenaje', importe: 420, moneda: 'USD' },
+      { id: 'd2', importado: true, editadoAMano: true, tipo: 'otra', concepto: 'Flete', importe: 10, moneda: 'USD' },
+      { id: 'd3', tipo: 'otra', concepto: 'Mía', importe: 5, moneda: 'USD' },
+    ],
+    pagos: [{ id: 'p1', importe: 1, moneda: 'USD', aplicaciones: [] }],
+    bookings: [{ numero: 'B1', importado: true }, { numero: 'B2' }], contenedores: [], clientes: [],
+  };
+  const pq = I.leer(JSON.stringify({ formato: 'om-paquete-1', bls: [{ bl: 'IMP1', buque: 'NUEVO', cif: { valor: 900000, moneda: 'CUP' } }],
+    deudas: [{ tipo: 'otra', concepto: 'Almacenaje', importe: 30000, moneda: 'CUP' }] }));
+  const { datos: n, resumen: rr } = I.planificar(antes, pq, 5, { reemplazar: true });
+  assert.deepStrictEqual(n.extractos.map((x) => x.datos.bl), ['IMP1', 'SET1', 'MANUAL1']);
+  const imp1 = n.extractos[0];
+  assert.deepStrictEqual([imp1.datos.buque, imp1.cif.valor, imp1.cif.moneda, imp1.cliente], ['NUEVO', 900000, 'CUP', 'Cogru']);
+  assert.strictEqual(n.extractos[1].cif.valor, 9);
+  assert.deepStrictEqual(n.deudas.map((x) => x.concepto + ' ' + x.moneda), ['Flete USD', 'Mía USD', 'Almacenaje CUP']);
+  assert.deepStrictEqual(n.bookings.map((b) => b.numero), ['B2']);
+  assert.deepStrictEqual(rr.quitados, { bls: 1, deudas: 1, pagos: 0, bookings: 1 });
+  // Sin la opción, no se quita nada.
+  const sin = I.planificar(antes, pq, 5).datos;
+  assert.strictEqual(sin.deudas.length, 4);
+  assert.strictEqual(sin.extractos.find((x) => x.datos.bl === 'IMP1').cif.moneda, 'USD');
+  console.log('OK: sustituir la carga anterior');
+}
