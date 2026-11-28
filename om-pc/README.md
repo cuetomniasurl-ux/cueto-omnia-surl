@@ -11,6 +11,12 @@ Aplicación de escritorio de Om para Beatriz Aguila Cueto.
 | **Historial** | Extractos guardados en el PC, clasificados por línea de negocio, con buscador. Exporta todo a Excel (CSV). |
 | **Ajustes** | Pleca, ocultar campos vacíos, clave de IA (cifrada con Windows), copia de seguridad y recuperación. |
 
+## Novedades 1.5: adjuntar en el chat
+
+- Botón **📎** en el chat de Om. También puedes **arrastrar** los archivos a cualquier parte de la ventana o **pegarlos con Ctrl+V** después de copiarlos en el Explorador de Windows.
+- Admite **varios PDF a la vez** (BL, factura, packing list…), además de RAR y ZIP.
+- Om responde con el extracto y el cotejo, y con un botón para **Guardar expediente** sin salir del chat.
+
 ## Novedades 1.4: RAR y ZIP
 
 - Suelta el set en **.rar** o **.zip** y Om lo descomprime solo, sin WinRAR ni 7-Zip.

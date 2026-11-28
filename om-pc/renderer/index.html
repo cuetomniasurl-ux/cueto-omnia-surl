@@ -27,7 +27,9 @@
     <header class="cab"><h1>Om</h1><p id="chat-sub"></p><button class="sec peq" id="chat-limpiar">Nueva conversación</button></header>
     <div class="chat" id="chat-lista"></div>
     <form class="chat-entrada" id="chat-form">
-      <textarea id="chat-texto" rows="2" placeholder="Escribe a Om… (Enter envía, Mayús+Enter salta línea)"></textarea>
+      <button type="button" class="sec clip" id="chat-adjuntar" title="Adjuntar el set (PDF, RAR o ZIP)" aria-label="Adjuntar archivos">📎</button>
+      <input type="file" id="chat-archivo" accept=".pdf,.txt,.rar,.zip" multiple hidden>
+      <textarea id="chat-texto" rows="2" placeholder="Escribe a Om, o adjunta el set con 📎 / arrástralo aquí / Ctrl+V…"></textarea>
       <button type="submit" class="pri" id="chat-enviar">Enviar</button>
     </form>
   </section>
@@ -38,9 +40,9 @@
     <div class="extractos">
       <div class="panel entrada">
         <div class="soltar" id="soltar">
-          <p><b>Suelta aquí el PDF, RAR o ZIP del set</b></p>
+          <p><b>Suelta aquí el set: PDF (uno o varios), RAR o ZIP</b></p>
           <p class="tenue">o</p>
-          <label class="sec">Elegir archivo<input type="file" id="archivo" accept=".pdf,.txt,.rar,.zip" hidden></label>
+          <label class="sec">Elegir archivos<input type="file" id="archivo" accept=".pdf,.txt,.rar,.zip" multiple hidden></label>
         </div>
         <textarea id="bl-texto" placeholder="…o pega aquí el texto del BL o del set completo. Si hay varios BL, se separan solos."></textarea>
         <div class="fila">

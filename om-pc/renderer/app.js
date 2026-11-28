@@ -83,7 +83,7 @@
     );
     $('#chat-sub').textContent = ia
       ? 'Con IA. Pregunta, pega un BL o pide un mensaje.'
-      : 'Modo local: pega un BL, pide "whatsapp a [Nombre]: texto" o escribe "ayuda".';
+      : 'Modo local: adjunta el set con 📎 (o arrástralo), pega un BL, o escribe "ayuda".';
   }
 
   // ---------- extractos ----------
@@ -270,6 +270,56 @@
     }
   }
 
+  // Varios archivos a la vez (BL.pdf + Factura.pdf + Packing.pdf…), o uno solo.
+  // Un .rar/.zip suelto va por leerComprimido. Devuelve true si salió extracto.
+  async function leerArchivos(lista) {
+    const archivos = [...lista].filter(Boolean);
+    if (!archivos.length) return false;
+    const av = $('#bl-aviso');
+    // Empieza limpio: si este archivo falla, no debe quedar el extracto del anterior.
+    estado.actuales = [];
+    estado.documentos = [];
+    pintarExtractos();
+    if (archivos.length === 1) {
+      await leerArchivo(archivos[0]);
+      return estado.actuales.length > 0;
+    }
+    const comprimidos = archivos.filter((a) => /\.(rar|zip)$/i.test(a.name));
+    if (comprimidos.length) {
+      av.textContent = 'Suelta el .rar/.zip solo, o los PDF sueltos, pero no mezclados.';
+      return false;
+    }
+    av.textContent = 'Leyendo ' + archivos.length + ' archivos…';
+    const partes = [];
+    const sinTexto = [];
+    const otros = [];
+    archivos.sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
+    for (const a of archivos) {
+      try {
+        if (/\.pdf$/i.test(a.name)) {
+          const t = await window.OmPDF.textoDePDF(await a.arrayBuffer());
+          if (t.replace(/\s/g, '').length < 40) sinTexto.push(a.name); else partes.push(t);
+        } else if (/\.txt$/i.test(a.name)) {
+          partes.push(await a.text());
+        } else {
+          otros.push(a.name);
+        }
+      } catch {
+        sinTexto.push(a.name);
+      }
+    }
+    estado.archivoSet = archivos.map((a) => window.om.rutaDeArchivo(a)).filter(Boolean);
+    $('#bl-texto').value = partes.join('\n\f\n');
+    const notas = [archivos.length + ' archivo(s), ' + partes.length + ' leído(s)'];
+    if (sinTexto.length) notas.push('escaneados sin texto: ' + sinTexto.join(', '));
+    if (otros.length) notas.push('se guardan sin leer: ' + otros.join(', '));
+    if (!partes.length) { av.textContent = notas.join(' · ') + '. No hay ningún PDF con texto.'; return false; }
+    sacarExtracto();
+    const previo = av.textContent;
+    av.textContent = notas.join(' · ') + '.' + (previo ? ' ' + previo : '');
+    return estado.actuales.length > 0;
+  }
+
   function guardarActuales(expedientes) {
     const faltan = estado.actuales.filter((a) => !String(a.datos.bl || '').trim());
     if (faltan.length) { aviso('Falta el número de BL en algún bloque'); return false; }
@@ -353,14 +403,38 @@
     const nombre = 'Extracto ' + estado.actuales.map((a) => a.datos.bl || 'BL').join(' ').slice(0, 80) + '.txt';
     if (await window.om.guardarTexto(nombre, textoActual())) aviso('Exportado');
   });
-  $('#archivo').addEventListener('change', (e) => { if (e.target.files[0]) leerArchivo(e.target.files[0]); e.target.value = ''; });
+  $('#archivo').addEventListener('change', async (e) => { const f = [...e.target.files]; e.target.value = ''; await leerArchivos(f); });
   const zona = $('#soltar');
   ['dragenter', 'dragover'].forEach((ev) => zona.addEventListener(ev, (e) => { e.preventDefault(); zona.classList.add('encima'); }));
   ['dragleave', 'drop'].forEach((ev) => zona.addEventListener(ev, () => zona.classList.remove('encima')));
-  zona.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files[0]) leerArchivo(e.dataTransfer.files[0]); });
+  zona.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); leerArchivos(e.dataTransfer.files); });
   // Evita que soltar un archivo fuera de la zona abra el PDF dentro de la app.
   window.addEventListener('dragover', (e) => e.preventDefault());
-  window.addEventListener('drop', (e) => e.preventDefault());
+  // Soltar en cualquier parte de la ventana: en el chat, lo recibe Om; en otra pantalla, va a Extractos.
+  window.addEventListener('drop', (e) => {
+    e.preventDefault();
+    if (!e.dataTransfer || !e.dataTransfer.files.length) return;
+    recibirArchivos(e.dataTransfer.files);
+  });
+  // Ctrl+V de archivos copiados en el Explorador de Windows.
+  document.addEventListener('paste', (e) => {
+    const files = e.clipboardData && e.clipboardData.files;
+    if (!files || !files.length) return;
+    e.preventDefault();
+    recibirArchivos(files);
+  });
+
+  function vistaActual() {
+    const v = document.querySelector('.vista.activa');
+    return v ? v.id.replace('vista-', '') : '';
+  }
+
+  async function recibirArchivos(files) {
+    const lista = [...files];
+    if (vistaActual() === 'chat') return adjuntarEnChat(lista);
+    irA('extractos');
+    return leerArchivos(lista);
+  }
 
   // ---------- historial ----------
   function pintarHistorial() {
@@ -444,7 +518,8 @@
   const AYUDA = [
     'Esto hago en modo local:',
     '',
-    '• Pegas un BL o el set completo (BL, factura, packing list, certificados…) → extracto por plecas del BL y cotejo del resto contra el BL.',
+    '• Adjuntas el set con 📎, lo arrastras o lo pegas con Ctrl+V (PDF sueltos, RAR o ZIP) → extracto por plecas del BL, cotejo del resto y botón para guardar el expediente.',
+    '• También puedes pegar el texto del BL o del set.',
     '• "whatsapp a Pedro: el contenedor llega el lunes" → mensaje listo con el saludo correcto.',
     '• "líneas" → las 5 líneas de negocio.',
     '',
@@ -544,6 +619,41 @@
   }
 
   $('#chat-form').addEventListener('submit', (e) => { e.preventDefault(); enviar(); });
+
+  // 📎 Adjuntar en el chat: se procesa igual que en Extractos y Om responde con el resultado.
+  async function adjuntarEnChat(lista) {
+    if (!lista.length || estado.ocupado) return;
+    estado.ocupado = true;
+    añadir({ rol: 'yo', texto: '📎 ' + lista.map((f) => f.name).join(', '), ts: Date.now() });
+    const espera = pintarMensaje({ rol: 'om', texto: '' });
+    espera.classList.add('escribiendo');
+    espera.textContent = 'Leyendo el set…';
+    try {
+      $('#bl-linea').value = LINEAS[0];
+      const ok = await leerArchivos(lista);
+      espera.remove();
+      const nota = $('#bl-aviso').textContent.trim();
+      if (!ok) {
+        añadir({ rol: 'om', texto: nota || 'No saqué datos de BL de eso. Revisa que el set traiga el BL con texto (no escaneado).' });
+        return;
+      }
+      const resumen = resumenSet();
+      const extracto = textoActual();
+      const cotejos = estado.actuales.map((a) => window.OmBL.formatearCotejo(a.notas || [])).filter(Boolean).join('\n\n');
+      const texto = [nota, resumen, extracto, cotejos].filter(Boolean).join('\n\n');
+      añadir({ rol: 'om', texto, copiable: extracto, ts: Date.now() }, [
+        el('button', { class: 'pri', text: 'Guardar expediente', onclick: async () => { irA('extractos'); await guardarExpediente(); } }),
+        el('button', { class: 'sec', text: 'Revisar en Extractos', onclick: () => irA('extractos') }),
+      ]);
+    } catch (err) {
+      espera.remove();
+      añadir({ rol: 'om', texto: 'No pude leer eso: ' + err.message });
+    } finally {
+      estado.ocupado = false;
+    }
+  }
+  $('#chat-adjuntar').addEventListener('click', () => $('#chat-archivo').click());
+  $('#chat-archivo').addEventListener('change', async (e) => { const f = [...e.target.files]; e.target.value = ''; await adjuntarEnChat(f); });
   $('#chat-texto').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(); }
   });

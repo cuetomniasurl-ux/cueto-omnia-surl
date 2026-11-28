@@ -125,6 +125,7 @@ input[type=text], input[type=password], input[type=search], select, textarea {
 .msg.con-extracto .acciones { font-family: "Segoe UI", Roboto, Arial, sans-serif; }
 .msg.escribiendo { color: var(--gris); font-style: italic; }
 .chat-entrada { display: flex; gap: 10px; align-items: flex-end; border-top: 1px solid var(--linea); padding-top: 12px; }
+.clip { font-size: 18px; padding: 6px 12px; }
 .chat-entrada textarea { resize: none; max-height: 200px; }
 
 /* Ajustes */
