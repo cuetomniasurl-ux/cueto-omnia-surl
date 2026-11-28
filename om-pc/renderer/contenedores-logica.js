@@ -5,19 +5,22 @@
 (function (root) {
   'use strict';
 
+  // "bl" = llegada del BL: se anota sola al revisar el set (y se corrige con el set corregido).
   const PASOS = [
+    ['bl', 'Llegada del BL'],
     ['patio', 'Llegada a patio'],
     ['liberacion', 'Liberación'],
     ['extraccion', 'Extracción'],
     ['devolucion', 'Devolución'],
   ];
   const TRAMOS = [
+    ['bl', 'patio', 'BL → Patio'],
     ['patio', 'liberacion', 'Patio → Liberación'],
     ['liberacion', 'extraccion', 'Liberación → Extracción'],
     ['extraccion', 'devolucion', 'Extracción → Devolución'],
   ];
   const ESTADOS = {
-    'sin-datos': 'Sin datos', patio: 'En patio', liberacion: 'Liberado', extraccion: 'Extraído', devolucion: 'Devuelto',
+    'sin-datos': 'Sin datos', bl: 'BL recibido', patio: 'En patio', liberacion: 'Liberado', extraccion: 'Extraído', devolucion: 'Devuelto',
   };
 
   const RE_CONT = /\b([A-Z]{3}[UJZ])\s?-?(\d{6})\s?-?(\d)\b/g;
@@ -77,8 +80,10 @@
       if (p[de] && !p[a] && estadoDe(p) === de) return { de, a, nombre, ...duracion(p[de], ya), enCurso: true };
       return { de, a, nombre, texto: '', enCurso: false };
     });
-    const total = p.patio && p.devolucion ? duracion(p.patio, p.devolucion)
-      : (p.patio ? { ...duracion(p.patio, ya), enCurso: true } : null);
+    // Total: desde la llegada del BL (o, si no consta, desde el patio) hasta la devolución.
+    const inicio = p.bl || p.patio;
+    const total = inicio && p.devolucion ? duracion(inicio, p.devolucion)
+      : (inicio ? { ...duracion(inicio, ya), enCurso: true } : null);
     return { tramos: out, total };
   }
 
@@ -94,6 +99,7 @@
     }
     // Pasos saltados: hay fecha posterior sin la anterior.
     PASOS.forEach(([k, nombre], i) => {
+      if (k === 'bl') return; // automática: no se pide
       if (!p[k] && PASOS.slice(i + 1).some(([k2]) => p[k2])) out.push('Falta ' + nombre.toLowerCase() + '.');
     });
     return out;

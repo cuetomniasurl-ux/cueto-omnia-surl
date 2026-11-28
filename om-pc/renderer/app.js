@@ -231,6 +231,7 @@
             ? { ...previo.cif, aviso: '' }
             : { valor: null, moneda: calc.moneda || 'USD', fuente: '', aviso: calc.aviso });
         return {
+          nuevoSet: true, // viene de revisar un set: al guardarlo se anota la llegada del BL
           cif,
           datos: b.datos, notas: b.notas,
           // Solo el cliente que Beatriz ya asignó a este mismo BL; si no, vacío.
@@ -385,6 +386,11 @@
     estado.actuales.forEach((a) => {
       const bl = a.datos.bl.trim().toUpperCase();
       const existente = lista.find((x) => x.datos.bl.toUpperCase() === bl);
+      // Llegada del BL automática en Contenedores: solo con un set recién revisado (una vez por revisión).
+      if (a.nuevoSet && window.OmContenedores) {
+        window.OmContenedores.registrarLlegadaBL(bl, a.datos.contenedores, !!existente);
+        a.nuevoSet = false;
+      }
       if (existente) {
         existente.datos = { ...a.datos };
         existente.notas = a.notas || existente.notas || [];

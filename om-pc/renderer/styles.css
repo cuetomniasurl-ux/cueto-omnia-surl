@@ -182,6 +182,8 @@ input.cliente.falta { background: var(--alerta-bg); border-color: #f1d3a5; }
 .ct-paso { white-space: nowrap; }
 .ct-paso input { width: 158px; padding: 3px 4px; font-size: 12px; }
 .ct-paso:not(.hecho) input { background: #fafbfc; color: var(--gris); }
+.ct-auto { font-size: 12.5px; min-width: 120px; color: var(--navy); }
+.ct-auto .tenue { font-size: 11px; }
 .ct-ahora { border: 0; background: none; cursor: pointer; font-size: 15px; padding: 2px 4px; }
 .ct-tiempos { font-size: 12px; min-width: 150px; white-space: nowrap; }
 .ct-tiempos span { color: var(--gris); }

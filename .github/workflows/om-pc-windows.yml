@@ -1,10 +1,7 @@
 name: Om PC (Windows)
 
+# Solo se compila cuando Beatriz pide una versión nueva (lanzado a mano), no en cada cambio.
 on:
-  push:
-    paths:
-      - 'om-pc/**'
-      - '.github/workflows/om-pc-windows.yml'
   workflow_dispatch:
 
 jobs:

@@ -11,6 +11,14 @@ Aplicación de escritorio de Om para Beatriz Aguila Cueto.
 | **Historial** | Extractos guardados en el PC, clasificados por línea de negocio, con buscador. Exporta todo a Excel (CSV). |
 | **Ajustes** | Pleca, ocultar campos vacíos, clave de IA (cifrada con Windows), copia de seguridad y recuperación. |
 
+## Cambios pendientes de la próxima versión
+
+- **Contenedores → Llegada del BL automática.** Al guardar un set revisado (en historial o como expediente), Om anota la fecha y hora en cada contenedor del BL y los da de alta en el control si no estaban. Con un set corregido, la fecha y hora se corrigen y queda en el registro. No se edita a mano. Nuevo tramo **BL → Patio**, y el total se cuenta desde la llegada del BL.
+
+## Cómo se crea una versión
+
+La compilación ya no es automática. Cuando se pide una versión nueva, se sube el número en `package.json` y se lanza a mano el flujo **Om PC (Windows)** desde la pestaña Actions de GitHub (*Run workflow*).
+
 ## Novedades 1.9: saldos iniciales y otras cuentas por pagar
 
 - **Cuentas por pagar → Añadir cuenta por pagar:**

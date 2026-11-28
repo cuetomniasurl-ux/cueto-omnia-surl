@@ -71,6 +71,11 @@
   function filaContenedor(c) {
     const reg = registroBL(c.bl);
     const celdas = K.PASOS.map(([k, nombre]) => {
+      if (k === 'bl') {
+        // Automática: la pone Om al revisar el set; no se edita a mano.
+        return el('td', { class: 'ct-paso ct-auto' + (c.pasos.bl ? ' hecho' : ''), title: 'Se anota sola al revisar el set y se corrige con el set corregido' },
+          [el('span', { text: c.pasos.bl ? fechaHora(c.pasos.bl) : '—' }), c.pasos.bl ? el('div', { class: 'tenue', text: 'automática' }) : null]);
+      }
       const inp = el('input', { type: 'datetime-local', value: c.pasos[k] || '', 'aria-label': nombre + ' de ' + c.codigo });
       inp.addEventListener('change', () => anotar(c, k, inp.value));
       const ahora = el('button', { class: 'ct-ahora', type: 'button', title: 'Poner fecha y hora de ahora', text: '⏱', onclick: () => anotar(c, k, ahoraLocal()) });
@@ -79,7 +84,7 @@
     const t = K.tramos(c.pasos);
     const tiempos = el('td', { class: 'ct-tiempos' }, [
       ...t.tramos.filter((x) => x.texto).map((x) => el('div', { class: x.enCurso ? 'en-curso' : (x.negativo ? 'mal' : '') },
-        [el('span', { text: ({ patio: 'Patio→Lib.', liberacion: 'Lib.→Extr.', extraccion: 'Extr.→Dev.' })[x.de] + ' ', title: x.nombre }), el('b', { text: (x.enCurso ? 'lleva ' : '') + x.texto })])),
+        [el('span', { text: ({ bl: 'BL→Patio', patio: 'Patio→Lib.', liberacion: 'Lib.→Extr.', extraccion: 'Extr.→Dev.' })[x.de] + ' ', title: x.nombre }), el('b', { text: (x.enCurso ? 'lleva ' : '') + x.texto })])),
       t.total ? el('div', { class: 'ct-total' + (t.total.enCurso ? ' en-curso' : '') }, [el('span', { text: 'Total: ' }), el('b', { text: (t.total.enCurso ? 'lleva ' : '') + t.total.texto })]) : null,
       ...K.avisos(c.pasos).map((a) => el('div', { class: 'mal', text: '⚠ ' + a })),
     ]);
@@ -87,7 +92,7 @@
     const filaCambios = el('tr', { class: 'ct-cambios', hidden: true }, [el('td', { colspan: '8' }, [
       el('b', { text: 'Registro de ' + c.codigo }),
       ...[...c.cambios].reverse().map((x) => el('div', { text: new Date(x.cuando).toLocaleString('es-ES') + ' · ' +
-        (x.paso === 'alta' ? x.despues : (K.PASOS.find(([k]) => k === x.paso) || [, x.paso])[1] + ': ' + (x.antes ? fechaHora(x.antes) + ' → ' : '') + (x.despues ? fechaHora(x.despues) : 'borrado')) })),
+        (x.paso === 'alta' ? x.despues : (K.PASOS.find(([k]) => k === x.paso) || [, x.paso])[1] + ': ' + (x.antes ? fechaHora(x.antes) + ' → ' : '') + (x.despues ? fechaHora(x.despues) : 'borrado') + (x.nota ? ' (' + x.nota + ')' : '')) })),
     ])]);
     const fila = el('tr', { class: 'ct-' + estado }, [
       el('td', {}, [el('b', { text: c.codigo }), c.tipo ? el('div', { class: 'tenue', text: c.tipo }) : null]),
@@ -188,5 +193,31 @@
   // Los "lleva X" se actualizan solos cada minuto mientras la pantalla está abierta.
   setInterval(() => { if (document.querySelector('#vista-contenedores.activa') && !document.activeElement.matches('#vista-contenedores input')) pintar(); }, 60000);
 
-  window.OmContenedores = { pintar };
+  // Llamada al guardar un set revisado: anota (o corrige) la llegada del BL en cada contenedor
+  // y da de alta los contenedores que aún no estén en el control.
+  function registrarLlegadaBL(bl, textoContenedores, corregido) {
+    const blN = String(bl || '').trim().toUpperCase();
+    const desglose = K.desglosar(textoContenedores);
+    if (!blN || !desglose.length) return 0;
+    const cuando = ahoraLocal();
+    const ahoraIso = new Date().toISOString();
+    for (const d of desglose) {
+      let c = lista().find((x) => x.bl === blN && x.codigo === d.codigo);
+      if (!c) {
+        c = { id: 'CT-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), bl: blN, codigo: d.codigo, tipo: d.tipo, pasos: {}, nota: '', creado: Date.now(), actualizado: Date.now(),
+          cambios: [{ cuando: ahoraIso, paso: 'alta', antes: '', despues: 'Añadido al revisar el set' }] };
+        lista().push(c);
+      }
+      const antes = c.pasos.bl || '';
+      c.pasos.bl = cuando;
+      if (d.tipo && !c.tipo) c.tipo = d.tipo;
+      c.actualizado = Date.now();
+      c.cambios.push({ cuando: ahoraIso, paso: 'bl', antes, despues: cuando, nota: antes || corregido ? 'set corregido' : 'set revisado' });
+    }
+    guardar();
+    if (document.querySelector('#vista-contenedores.activa')) pintar();
+    return desglose.length;
+  }
+
+  window.OmContenedores = { pintar, registrarLlegadaBL };
 })();
