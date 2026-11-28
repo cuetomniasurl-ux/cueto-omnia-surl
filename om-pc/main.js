@@ -119,6 +119,13 @@ ipcMain.handle('datos:guardar', (_e, parcial) => {
   return true;
 });
 
+// Tipos de archivo de los diálogos de guardar/abrir.
+const FILTROS = {
+  txt: { name: 'Texto', extensions: ['txt'] },
+  csv: { name: 'Excel (CSV)', extensions: ['csv'] },
+  json: { name: 'Copia de seguridad de Om', extensions: ['json'] },
+};
+
 ipcMain.handle('archivo:guardarTexto', async (e, { nombre, texto, tipo }) => {
   const win = BrowserWindow.fromWebContents(e.sender);
   const r = await dialog.showSaveDialog(win, {
@@ -455,7 +462,8 @@ function crearVentana() {
     if (/^https?:\/\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
-  win.webContents.on('will-navigate', (ev) => ev.preventDefault());
+  // No se navega fuera de la app; solo se permite recargarla (tras vaciar o recuperar una copia).
+  win.webContents.on('will-navigate', (ev, url) => { if (url !== win.webContents.getURL()) ev.preventDefault(); });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 }
 

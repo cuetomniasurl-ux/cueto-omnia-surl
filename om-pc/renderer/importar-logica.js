@@ -74,7 +74,8 @@
       const q = { bls: 0, deudas: 0, pagos: 0, bookings: 0 };
       // Cuentas con pagos aplicados (por id de deuda): esas no se quitan.
       const conPago = new Set();
-      for (const p of d.pagos) for (const a of p.aplicaciones || []) { if (a.deuda) conPago.add(a.deuda); if (a.bl) conPago.add('BL:' + up(a.bl)); }
+      // Solo protegen los pagos registrados en la app; los de la carga anterior se van con ella.
+      for (const p of d.pagos) if (!p.importado) for (const a of p.aplicaciones || []) { if (a.deuda) conPago.add(a.deuda); if (a.bl) conPago.add('BL:' + up(a.bl)); }
       const blsPaquete = new Set((paquete.bls || []).map((b) => up(b.bl)).filter(Boolean));
       d.extractos = d.extractos.filter((x) => {
         if (!x.importado || x.conSet || x.expediente) return true;

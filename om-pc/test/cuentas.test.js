@@ -60,3 +60,15 @@ console.log('OK: cuentas por pagar (facturas, sin %)');
 const lf = C.leerFactura('TERMINAL MARIEL\nFACTURA No. T-77\nFecha: 01/11/2026\nAlmacenaje\nTOTAL USD 320.00');
 assert.deepStrictEqual(lf, { importe: 320, moneda: 'USD', fecha: '2026-11-01', factura: 'T-77' });
 console.log('OK: leer factura');
+
+// Factura por pagar en PDF: el total es el de la línea con moneda, no "TOTAL PACK" (bultos).
+{
+  const t = ['FACTURA COMERCIAL', 'FACTURA:    100001', 'FECHA: 18/10/2026',
+    '  TOTAL PACK            11,700        63,180.00        78,525.00            31,495.23',
+    '                                    TOTAL FOB USD.          $31,495.23',
+    '                                    FLETE 3 X20 FT USD.      $9,150.00',
+    '                                    TOTAL CIF MARIEL USD.   $41,545.23'].join('\n');
+  assert.deepStrictEqual(C.leerFactura(t), { importe: 41545.23, moneda: 'USD', fecha: '2026-10-18', factura: '100001' });
+  assert.deepStrictEqual(C.leerFactura('FACTURA No. A-12\nTOTAL PACK 300\nTOTAL A PAGAR CUP 15.000,00').moneda, 'CUP');
+  console.log('OK: total de factura por pagar');
+}

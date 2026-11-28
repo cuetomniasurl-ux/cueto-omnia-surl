@@ -76,9 +76,9 @@
   function leerFactura(texto) {
     const t = String(texto || '');
     const r = leerComprobante(t, []);
-    const tot = BL.analizarSet('COMMERCIAL INVOICE\n' + t).documentos;
-    const fac = tot.find((d) => d.tipo === 'factura');
-    if (fac && fac.datos.totalValor) { r.importe = fac.datos.totalValor; r.moneda = fac.datos.moneda || r.moneda; }
+    // El total de la factura (el de la línea con moneda, p. ej. "TOTAL CIF MARIEL USD. $41,545.23"), no el primer "TOTAL".
+    const fac = BL.datosDocumento('factura', t);
+    if (fac && fac.totalValor) { r.importe = fac.totalValor; r.moneda = fac.moneda || r.moneda; }
     const num = t.match(/(?:INVOICE|FACTURA)\s*(?:NO\.?|N[ºO°]\.?|NUMBER|#)?\s*[:.]?\s*([A-Z0-9][A-Z0-9\-\/]*\d[A-Z0-9\-\/]*)/i);
     return { importe: r.importe, moneda: r.moneda, fecha: r.fecha, factura: num && num[1].length >= 3 ? num[1].toUpperCase() : '' };
   }

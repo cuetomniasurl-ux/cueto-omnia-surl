@@ -860,7 +860,7 @@
     return datos;
   }
 
-  const api = { marcaArchivo, quitarMarcas, diferencias, leerExtractoGuardado, MONEDAS, monedaDe, cifDeFacturas, comision, productoCorto, analizarSet, formatearCotejo, aNumero, contenedorValido, CAMPOS, analizar, analizarVarios, formatear, formatearVarios, pareceBL };
+  const api = { datosDocumento: (tipo, texto) => datosDoc(tipo, quitarMarcas(texto)), marcaArchivo, quitarMarcas, diferencias, leerExtractoGuardado, MONEDAS, monedaDe, cifDeFacturas, comision, productoCorto, analizarSet, formatearCotejo, aNumero, contenedorValido, CAMPOS, analizar, analizarVarios, formatear, formatearVarios, pareceBL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OmBL = api;
 })(typeof window !== 'undefined' ? window : globalThis);

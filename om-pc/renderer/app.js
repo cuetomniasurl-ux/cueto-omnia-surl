@@ -965,8 +965,9 @@
     const r = await window.om.importarRespaldo();
     if (r.error) { aviso(r.error); return; }
     if (!r.ok) return;
-    estado.datos = await window.om.leer();
-    aviso(r.añadidos + ' extracto(s) nuevos · ' + r.total + ' en total');
+    // Se recarga para que todas las secciones muestren lo recuperado.
+    try { sessionStorage.setItem('om-aviso', '✔ Copia recuperada: ' + r.añadidos + ' BL nuevos · ' + r.total + ' en total (también facturas, pagos, contenedores y calendario que faltaban).'); } catch { /* sin aviso */ }
+    location.reload();
   });
 
   // Ventana que pide escribir una palabra para confirmar algo grave.
@@ -997,12 +998,22 @@
     if (que === 'todo') { estado.datos.ultimaActualizacion = null; cambios.ultimaActualizacion = null; }
     await guardar(cambios);
     $('#im-aviso').textContent = '';
-    aviso('Vaciado. Copia previa guardada.');
-    alert('Vaciado: ' + texto + '.\nCopia de seguridad previa:\n' + copia + '\n\nYa puedes volver a hacer la carga inicial.');
+    // Se recarga la app para que todas las secciones se vean vacías; el aviso se muestra al volver.
+    try { sessionStorage.setItem('om-aviso', '✔ Vaciado: ' + texto + '. Copia de seguridad previa: ' + copia + '. Ya puedes volver a hacer la carga inicial.'); } catch { /* sin aviso */ }
     location.reload();
   }
   $('#aj-vaciar-cuentas').addEventListener('click', () => vaciar('cuentas', ['deudas', 'pagos'], 'las cuentas por pagar (todas las facturas y pagos)'));
   $('#aj-vaciar-todo').addEventListener('click', () => vaciar('todo', ['extractos', 'deudas', 'pagos', 'contenedores', 'viajes', 'bookings'], 'TODO: historial de BL, cuentas por pagar, contenedores y calendario'));
+
+  // Aviso pendiente de antes de recargar (p. ej. tras vaciar).
+  function avisoPendiente() {
+    let m = null;
+    try { m = sessionStorage.getItem('om-aviso'); sessionStorage.removeItem('om-aviso'); } catch { /* nada */ }
+    if (!m) return;
+    irA('ajustes');
+    $('#im-aviso').textContent = m;
+    aviso(m.slice(0, 60));
+  }
 
   // ---------- arranque ----------
   // Para la pantalla de Cuentas por pagar (renderer/cuentas.js).
@@ -1030,5 +1041,6 @@
     pintarAjustes();
     pintarExtractos();
     pintarChat();
+    avisoPendiente();
   })();
 })();

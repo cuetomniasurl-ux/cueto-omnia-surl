@@ -119,9 +119,9 @@
     if (r.fecha) $('#dd-fecha').value = r.fecha;
     if (r.factura) $('#dd-factura').value = r.factura;
     if ($('#dd-tipo').value === 'otra' && !$('#dd-concepto').value) $('#dd-concepto').value = r.factura ? 'Factura ' + r.factura : f.name.replace(/\.pdf$/i, '');
-    // Si el PDF cita un BL guardado, se propone.
+    // Si el PDF (o el nombre del archivo, "100629_CWPS26282607_FACTURA.pdf") cita un BL guardado, se propone.
     if ($('#dd-tipo').value === 'bl' && !$('#dd-bl').value) {
-      const t = texto.toUpperCase();
+      const t = (texto + ' ' + f.name).toUpperCase();
       const bl = datos().extractos.map((x) => x.datos.bl).find((b) => b && t.includes(String(b).toUpperCase()));
       if (bl) $('#dd-bl').value = bl;
     }
