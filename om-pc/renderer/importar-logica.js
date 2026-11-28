@@ -226,7 +226,59 @@
     ].join('\n');
   }
 
-  const api = { FORMATO, leer, planificar, resumenTexto, instruccion, fecha };
+  // Carga inicial de lo ya hecho (una sola vez): BL con CIF, deudas pendientes y contenedores.
+  function instruccionCargaInicial() {
+    return [
+      'Claude, necesito un PAQUETE DE CARGA para mi app de escritorio Om, con todo lo que ya tenemos en mis artefactos.',
+      'Om lo importa de una vez para no empezar de cero.',
+      '',
+      'FUENTES (usa solo lo que conste en ellas):',
+      '- «Seguimiento de bookings y BL»: BL, buque, viaje, naviera, booking, contenedores, cliente, expediente, factura, CIF.',
+      '- «Deudas pendientes de pago»: lo que se debe hoy a la importadora por cada BL (6% del CIF) y otras cuentas por pagar.',
+      '- «Control por contratos» y «Estado de importaciones»: para completar cliente, factura y CIF si faltan.',
+      '- Fechas de contenedores (patio, liberación, extracción, devolución) si constan en el seguimiento.',
+      '',
+      'REGLAS:',
+      '1. No inventes nada. Si un dato no consta, omite el campo o déjalo "".',
+      '2. "bls": un elemento por cada BL que tengamos (en curso o ya terminado).',
+      '3. "deudas": para CADA BL incluye un elemento tipo "bl" con lo que se debe HOY del servicio a la importadora',
+      '   (ya descontado lo pagado). Si ya está pagado del todo, pon "importe": 0. Así la app no lo cobra dos veces.',
+      '   Las cuentas que no son de un BL (almacenaje, fletes, etc.) van como tipo "otra", solo si siguen pendientes.',
+      '4. "pagos": déjalo vacío []. Los saldos de "deudas" ya llevan descontado lo pagado; los pagos nuevos los registro en la app.',
+      '5. "bookings": solo los que siguen en seguimiento SIN BL todavía.',
+      '6. Fechas en dd/mm/aaaa (y hh:mm si consta). Importes como números, sin símbolo ni separador de miles (ej.: 1627.81).',
+      '7. Devuelve SOLO el bloque JSON, completo y válido (o guárdalo como archivo .json), y al final dime en 2 o 3 líneas',
+      '   cuántos BL, deudas, bookings y contenedores incluiste y qué datos no pudiste confirmar.',
+      '',
+      'ESTRUCTURA EXACTA (los valores son de ejemplo; sustitúyelos por los reales):',
+      '{',
+      '  "formato": "om-paquete-1",',
+      '  "generado": "AAAA-MM-DD HH:MM",',
+      '  "bls": [',
+      '    { "bl": "CWPS26282607", "cliente": "Cogru", "naviera": "CROWLEY", "buque": "QUETZAL", "viaje": "CUB6129",',
+      '      "booking": "CAT40287311", "embarcador": "", "consignatario": "", "puertoCarga": "", "puertoDescarga": "MARIEL",',
+      '      "contenedores": "XXXU9920023 (40RH)", "bultos": "1450 CASES", "descripcion": "CHICKEN DRUMSTICK", "pesoBruto": "29108.36 KG",',
+      '      "factura": "100629", "cif": { "valor": 27130.13, "moneda": "USD", "pct": 6 },',
+      '      "expediente": { "numero": "0163", "nombre": "" } }',
+      '  ],',
+      '  "deudas": [',
+      '    { "tipo": "bl", "bl": "CWPS26282607", "importe": 1627.81, "moneda": "USD", "concepto": "6% pendiente", "cliente": "Cogru" },',
+      '    { "tipo": "bl", "bl": "CWPS26273709", "importe": 0, "moneda": "USD", "concepto": "Pagado" },',
+      '    { "tipo": "otra", "concepto": "Almacenaje", "acreedor": "Terminal Mariel", "factura": "T-77", "fecha": "18/11/2026", "importe": 420, "moneda": "USD" }',
+      '  ],',
+      '  "pagos": [],',
+      '  "bookings": [',
+      '    { "numero": "10012389", "naviera": "PUERTO RIO", "cliente": "Lazaro Enterprises", "producto": "Mixto jugos", "buque": "", "viaje": "" }',
+      '  ],',
+      '  "contenedores": [',
+      '    { "bl": "SMLU9269407A", "codigo": "SMLU4638691", "tipo": "40HC",',
+      '      "pasos": { "patio": "20/11/2026 08:00", "liberacion": "", "extraccion": "", "devolucion": "21/11/2026 19:38" } }',
+      '  ]',
+      '}',
+    ].join('\n');
+  }
+
+  const api = { FORMATO, leer, planificar, resumenTexto, instruccion, instruccionCargaInicial, fecha };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OmImportar = api;
 })(typeof window !== 'undefined' ? window : globalThis);

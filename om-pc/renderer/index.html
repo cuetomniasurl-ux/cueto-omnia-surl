@@ -290,10 +290,11 @@
         <button class="sec" id="aj-exp-elegir">Elegir carpeta</button>
       </div>
 
-      <h2>Cargar el seguimiento de bookings y BL (paquete de Claude)</h2>
-      <p class="tenue">Para empezar el calendario con lo que ya está en seguimiento: Claude prepara un paquete con los BL (buque, viaje, naviera, booking, cliente, contenedores) y los bookings sin BL. Om lo carga sin pisar ni duplicar, te enseña el resumen antes y guarda una copia de seguridad. Lo demás (cuentas, pagos, CIF…) se mete directamente en la app.</p>
+      <h2>Importar desde Claude (paquete)</h2>
+      <p class="tenue"><b>Carga inicial (una vez):</b> todo lo ya hecho (BL con CIF, deudas pendientes, contenedores). <b>Seguimiento:</b> solo BL y bookings en seguimiento, para el calendario. Las dos se importan aquí; Om no pisa ni duplica, te enseña el resumen antes y guarda una copia de seguridad.</p>
       <div class="fila">
-        <button class="sec" id="im-instruccion">📋 Copiar instrucción para Claude</button>
+        <button class="sec" id="im-instruccion-inicial">📋 Instrucción carga inicial (una vez)</button>
+        <button class="sec" id="im-instruccion">📋 Instrucción seguimiento</button>
         <label class="sec">Elegir archivo del paquete<input type="file" id="im-archivo" accept=".json,.txt,.md" hidden></label>
       </div>
       <label class="campo">…o pega aquí el paquete que te dio Claude

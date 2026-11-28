@@ -766,6 +766,7 @@
   // ---------- importar lo ya hecho (paquete de Claude) ----------
   let planImport = null;
   $('#im-instruccion').addEventListener('click', () => copiar(window.OmImportar.instruccion()));
+  $('#im-instruccion-inicial').addEventListener('click', () => copiar(window.OmImportar.instruccionCargaInicial()));
   $('#im-archivo').addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = '';
     if (f) { $('#im-texto').value = await f.text(); revisarPaquete(); }

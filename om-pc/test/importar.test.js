@@ -73,4 +73,11 @@ const C = require('../renderer/cuentas-logica.js');
 const p0 = I.planificar({ extractos: [], deudas: [] }, I.leer(JSON.stringify({ formato: 'om-paquete-1', bls: [{ bl: 'PAGADO1', cif: { valor: 10000 } }], deudas: [{ tipo: 'bl', bl: 'PAGADO1', importe: 0 }] })), 1);
 const c0 = C.estadoCuentas(p0.datos.extractos, [], 6, p0.datos.deudas);
 assert.deepStrictEqual(c0.map((c) => [c.bl, c.aPagar, c.estado]), [['PAGADO1', 0, 'pagado']]);
+for (const f of [I.instruccion, I.instruccionCargaInicial]) {
+  const t = f();
+  assert.strictEqual(JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)).formato, 'om-paquete-1');
+  assert.throws(() => I.leer(t), /plantilla/);
+}
+assert.match(I.instruccionCargaInicial(), /"deudas"/);
+assert.ok(!/"deudas"/.test(I.instruccion()));
 console.log('OK: importar paquete de Claude');
