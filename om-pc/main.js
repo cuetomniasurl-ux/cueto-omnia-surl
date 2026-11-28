@@ -8,6 +8,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const expediente = require('./expediente.js');
+const comprimidos = require('./comprimidos.js');
+const os = require('node:os');
+
+// Carpetas temporales de los .rar/.zip abiertos en esta sesión; se borran al cerrar.
+const temporales = new Set();
 
 const ARCHIVO = () => path.join(app.getPath('userData'), 'om-datos.json');
 
@@ -91,6 +96,24 @@ ipcMain.handle('archivo:guardarTexto', async (e, { nombre, texto, tipo }) => {
   return true;
 });
 
+ipcMain.handle('archivo:descomprimir', async (_e, ruta) => {
+  if (!ruta || !comprimidos.esComprimido(ruta) || !fs.existsSync(ruta)) return { error: 'No encuentro ese archivo comprimido.' };
+  const destino = fs.mkdtempSync(path.join(os.tmpdir(), 'om-set-'));
+  temporales.add(destino);
+  try {
+    const archivos = await comprimidos.descomprimir(ruta, destino);
+    // Al renderer solo viajan los bytes de lo que tiene que leer (PDF y texto).
+    return {
+      archivos: archivos.map((a) => ({
+        nombre: a.nombre, ruta: a.ruta, origen: a.origen,
+        datos: /\.(pdf|txt)$/i.test(a.nombre) ? new Uint8Array(fs.readFileSync(a.ruta)) : null,
+      })),
+    };
+  } catch (err) {
+    return { error: err.message, codigo: err.codigo };
+  }
+});
+
 ipcMain.handle('carpeta:datos', () => shell.showItemInFolder(ARCHIVO()));
 
 // ---------- Expedientes ----------
@@ -119,8 +142,8 @@ ipcMain.handle('expedientes:guardar', async (_e, { items, archivoRuta, textoSet,
     if (conflictos.length && !sustituir) {
       return { conflictos: conflictos.map((c) => ({ bl: c.bl, nombre: c.existente.nombre })) };
     }
-    let original = null;
-    if (archivoRuta && fs.existsSync(archivoRuta) && fs.statSync(archivoRuta).isFile()) original = archivoRuta;
+    // Uno o varios archivos originales (varios cuando el set vino en .rar/.zip).
+    const originales = [].concat(archivoRuta || []).filter((r) => r && fs.existsSync(r) && fs.statSync(r).isFile());
     const resultados = [];
     for (const it of items) {
       const existente = expediente.buscarPorBL(base, it.bl);
@@ -129,9 +152,13 @@ ipcMain.handle('expedientes:guardar', async (_e, { items, archivoRuta, textoSet,
         ? await expediente.sustituir(base, existente, it, (f) => shell.trashItem(f))
         : expediente.crear(base, it);
       const escritos = [];
-      if (original) {
-        fs.copyFileSync(original, path.join(r.ruta, path.basename(original)));
-        escritos.push(path.basename(original));
+      if (originales.length) {
+        for (const o of originales) {
+          let nombre = path.basename(o);
+          if (escritos.includes(nombre)) nombre = path.basename(o, path.extname(o)) + ' (' + escritos.length + ')' + path.extname(o);
+          fs.copyFileSync(o, path.join(r.ruta, nombre));
+          escritos.push(nombre);
+        }
       } else if (textoSet) {
         const n = 'Set BL ' + expediente.limpiar(it.bl) + '.txt';
         fs.writeFileSync(path.join(r.ruta, n), textoSet, 'utf8');
@@ -305,4 +332,7 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.whenReady().then(crearVentana);
   app.on('window-all-closed', () => app.quit());
+  app.on('will-quit', () => {
+    for (const t of temporales) { try { fs.rmSync(t, { recursive: true, force: true }); } catch { /* en uso */ } }
+  });
 }

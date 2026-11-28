@@ -202,8 +202,51 @@
     pintarExtractos();
   }
 
+  // .rar / .zip: se descomprime, se leen todos los PDF/TXT como un solo set
+  // y el expediente guardará todos los archivos de dentro.
+  async function leerComprimido(archivo) {
+    const av = $('#bl-aviso');
+    const ruta = window.om.rutaDeArchivo(archivo);
+    if (!ruta) { av.textContent = 'No pude acceder a ' + archivo.name + '.'; return; }
+    av.textContent = 'Descomprimiendo ' + archivo.name + '…';
+    const r = await window.om.descomprimir(ruta);
+    if (r.error) {
+      av.textContent = r.codigo === 'contraseña'
+        ? 'El RAR tiene contraseña. Ábrelo con WinRAR y suelta aquí los PDF.'
+        : r.error;
+      return;
+    }
+    const partes = [];
+    const sinTexto = [];
+    const otros = [];
+    for (const a of r.archivos) {
+      if (/\.pdf$/i.test(a.nombre) && a.datos) {
+        const t = await window.OmPDF.textoDePDF(a.datos);
+        if (t.replace(/\s/g, '').length < 40) sinTexto.push(a.nombre); else partes.push(t);
+      } else if (/\.txt$/i.test(a.nombre) && a.datos) {
+        partes.push(new TextDecoder().decode(a.datos));
+      } else {
+        otros.push(a.nombre);
+      }
+    }
+    estado.archivoSet = r.archivos.map((a) => a.ruta);
+    // Cada archivo empieza como página nueva para que el set reconozca cada documento.
+    $('#bl-texto').value = partes.join('\n\f\n');
+    const notas = [archivo.name + ': ' + r.archivos.length + ' archivo(s), ' + partes.length + ' leído(s)'];
+    if (sinTexto.length) notas.push('escaneados sin texto: ' + sinTexto.join(', '));
+    if (otros.length) notas.push('se guardan sin leer: ' + otros.join(', '));
+    if (!partes.length) { av.textContent = notas.join(' · ') + '. No hay ningún PDF con texto para sacar el extracto.'; return; }
+    sacarExtracto();
+    const previo = $('#bl-aviso').textContent;
+    $('#bl-aviso').textContent = notas.join(' · ') + '.' + (previo ? ' ' + previo : '');
+  }
+
   async function leerArchivo(archivo) {
     const av = $('#bl-aviso');
+    if (/\.(rar|zip)$/i.test(archivo.name)) {
+      try { await leerComprimido(archivo); } catch (err) { av.textContent = 'No pude abrir ' + archivo.name + ': ' + err.message; }
+      return;
+    }
     av.textContent = 'Leyendo ' + archivo.name + '…';
     try {
       let texto;

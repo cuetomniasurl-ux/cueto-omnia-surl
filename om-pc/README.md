@@ -11,6 +11,15 @@ Aplicación de escritorio de Om para Beatriz Aguila Cueto.
 | **Historial** | Extractos guardados en el PC, clasificados por línea de negocio, con buscador. Exporta todo a Excel (CSV). |
 | **Ajustes** | Pleca, ocultar campos vacíos, clave de IA (cifrada con Windows), copia de seguridad y recuperación. |
 
+## Novedades 1.4: RAR y ZIP
+
+- Suelta el set en **.rar** o **.zip** y Om lo descomprime solo, sin WinRAR ni 7-Zip.
+- Lee todos los PDF y TXT de dentro como un único set: extracto del BL y cotejo del resto.
+- Si dentro hay otro .rar o .zip, también lo abre. Ignora la basura de Mac (`__MACOSX`).
+- Al guardar el expediente copia todos los archivos de dentro, incluidos los que no lee (Excel, imágenes…).
+- Avisa si el comprimido tiene contraseña, está dañado o es un RAR dividido en partes (.part1, .part2…), que no se admite.
+- Protecciones: los nombres maliciosos (`..\..\`) no salen de la carpeta temporal, y el límite es 1 GB descomprimido.
+
 ## Novedades 1.3: expedientes
 
 - **Ajustes → Expedientes → Elegir carpeta.** Es la carpeta donde se crean los expedientes.
