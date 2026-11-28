@@ -11,7 +11,7 @@ Aplicación de escritorio de Om para Beatriz Aguila Cueto.
 | **Historial** | Extractos guardados en el PC, clasificados por línea de negocio, con buscador. Exporta todo a Excel (CSV). |
 | **Ajustes** | Pleca, ocultar campos vacíos, clave de IA (cifrada con Windows), copia de seguridad y recuperación. |
 
-## Cambios pendientes de la próxima versión
+## Novedades 2.6: imagen de Om
 
 - **Imagen de la app: Om** (el perro salchicha con gafas, avatar "solo Om"), recortado de la foto `IMG-20261126-WA0031_12_pi3x.jpg` de TEMP ONBAZAR / OM / 12 Om — imagen. Va en el icono del programa y del escritorio, en el logo de la barra lateral y en el de los reportes PDF.
 
