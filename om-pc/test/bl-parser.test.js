@@ -82,3 +82,23 @@ assert.strictEqual(c.bl, 'HLCUBSC2611AAA1');
 assert.strictEqual(c.embarcador, 'ACME TRADING LTD');
 assert.strictEqual(c.naviera, 'HAPAG-LLOYD');
 console.log('OK: columnas');
+const tabla = `BILL OF LADING NO. ZIMUSNH1234567
+SHIPPER                              CONSIGNEE
+NINGBO TOOLS CO                      GYPS ESCAMBRAY
+ZHEJIANG, CHINA                      SANCTI SPIRITUS, CUBA
+PORT OF LOADING                      PORT OF DISCHARGE
+NINGBO                               MARIEL
+OCEAN VESSEL                         VOYAGE NO.
+ZIM ROTTERDAM                        77E
+CONTAINER: ZIMU1234561`;
+const tb = BL.analizar(tabla);
+console.log(BL.formatear(tb));
+assert.strictEqual(tb.bl, 'ZIMUSNH1234567');
+assert.strictEqual(tb.embarcador, 'NINGBO TOOLS CO, ZHEJIANG, CHINA');
+assert.strictEqual(tb.consignatario, 'GYPS ESCAMBRAY, SANCTI SPIRITUS, CUBA');
+assert.strictEqual(tb.puertoCarga, 'NINGBO');
+assert.strictEqual(tb.puertoDescarga, 'MARIEL');
+assert.strictEqual(tb.buque, 'ZIM ROTTERDAM');
+assert.strictEqual(tb.viaje, '77E');
+assert.strictEqual(tb.naviera, 'ZIM');
+console.log('OK: tabla en columnas');

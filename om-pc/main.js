@@ -72,11 +72,17 @@ ipcMain.handle('clave:guardar', (_e, clave) => {
   return !!d.ajustes.claveCifrada;
 });
 
-ipcMain.handle('archivo:guardarTexto', async (e, { nombre, texto }) => {
+const FILTROS = {
+  txt: { name: 'Texto', extensions: ['txt'] },
+  csv: { name: 'Excel (CSV)', extensions: ['csv'] },
+  json: { name: 'Copia de seguridad de Om', extensions: ['json'] },
+};
+
+ipcMain.handle('archivo:guardarTexto', async (e, { nombre, texto, tipo }) => {
   const win = BrowserWindow.fromWebContents(e.sender);
   const r = await dialog.showSaveDialog(win, {
     defaultPath: nombre,
-    filters: [{ name: 'Texto', extensions: ['txt'] }],
+    filters: [FILTROS[tipo] || FILTROS.txt],
   });
   if (r.canceled || !r.filePath) return false;
   fs.writeFileSync(r.filePath, texto, 'utf8');
@@ -84,6 +90,46 @@ ipcMain.handle('archivo:guardarTexto', async (e, { nombre, texto }) => {
 });
 
 ipcMain.handle('carpeta:datos', () => shell.showItemInFolder(ARCHIVO()));
+
+ipcMain.handle('respaldo:exportar', async (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const hoy = new Date().toISOString().slice(0, 10);
+  const r = await dialog.showSaveDialog(win, { defaultPath: 'Om-respaldo-' + hoy + '.json', filters: [FILTROS.json] });
+  if (r.canceled || !r.filePath) return false;
+  const d = leer();
+  // La clave cifrada solo sirve en este PC: no va en la copia.
+  d.ajustes = { ...d.ajustes, claveCifrada: '' };
+  fs.writeFileSync(r.filePath, JSON.stringify(d, null, 2), 'utf8');
+  return true;
+});
+
+ipcMain.handle('respaldo:importar', async (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [FILTROS.json] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false };
+  let entrada;
+  try {
+    entrada = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'));
+  } catch {
+    return { ok: false, error: 'Ese archivo no es una copia de seguridad de Om.' };
+  }
+  if (!entrada || !Array.isArray(entrada.extractos)) return { ok: false, error: 'Ese archivo no es una copia de seguridad de Om.' };
+  const d = leer();
+  // Se suman los extractos; si un BL ya existe, gana el más reciente.
+  const porBL = new Map(d.extractos.map((x) => [String(x.datos.bl).toUpperCase(), x]));
+  let añadidos = 0;
+  for (const x of entrada.extractos) {
+    if (!x || !x.datos || !x.datos.bl) continue;
+    const k = String(x.datos.bl).toUpperCase();
+    const actual = porBL.get(k);
+    const fx = (o) => o.actualizado || o.creado || 0;
+    if (!actual) añadidos++;
+    if (!actual || fx(x) > fx(actual)) porBL.set(k, x);
+  }
+  d.extractos = [...porBL.values()].sort((a, b) => (b.actualizado || b.creado || 0) - (a.actualizado || a.creado || 0));
+  escribir(d);
+  return { ok: true, añadidos, total: d.extractos.length };
+});
 
 // ---------- Chat con IA (opcional) ----------
 const SISTEMA = `Eres Om, el asistente personal de Beatriz Aguila Cueto (Directora de Importaciones de Onbazar, fundadora de Cueto Omnia SURL, gerente de Gyps Escambray). Trabajas dentro de su aplicación de escritorio.

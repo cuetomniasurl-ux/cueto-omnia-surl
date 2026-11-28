@@ -66,7 +66,7 @@
 
   <!-- HISTORIAL -->
   <section class="vista" id="vista-historial">
-    <header class="cab"><h1>Historial</h1><p>Extractos guardados en este PC.</p></header>
+    <header class="cab"><h1>Historial</h1><p>Extractos guardados en este PC.</p><button class="sec peq" id="h-csv">Exportar a Excel</button></header>
     <div class="fila filtros">
       <input type="search" id="h-buscar" placeholder="Buscar BL, contenedor, consignatario…">
       <select id="h-linea"><option value="">Todas las líneas</option></select>
@@ -96,8 +96,13 @@
       </div>
 
       <h2>Datos</h2>
-      <p class="tenue">Todo se guarda en este PC. Copia ese archivo para tener un respaldo.</p>
-      <button class="sec" id="aj-carpeta">Abrir carpeta de datos</button>
+      <p class="tenue">Todo se guarda en este PC. Haz una copia de vez en cuando y guárdala fuera (Drive, USB).</p>
+      <div class="fila">
+        <button class="sec" id="aj-respaldo">Hacer copia de seguridad</button>
+        <button class="sec" id="aj-importar">Recuperar copia</button>
+        <button class="sec" id="aj-carpeta">Abrir carpeta de datos</button>
+      </div>
+      <p class="tenue">Recuperar una copia suma sus extractos a los que ya tienes; si un BL está en los dos, se queda el más reciente. La clave de IA no va en la copia.</p>
     </div>
   </section>
 </main>

@@ -202,6 +202,11 @@
   }
 
   $('#bl-analizar').addEventListener('click', sacarExtracto);
+  // Al pegar con el cuadro vacío, saca el extracto sin tener que pulsar el botón.
+  $('#bl-texto').addEventListener('paste', () => {
+    if ($('#bl-texto').value.trim()) return;
+    setTimeout(sacarExtracto, 0);
+  });
   $('#bl-copiar-todo').addEventListener('click', () => copiar(textoActual()));
   $('#bl-guardar').addEventListener('click', guardarActuales);
   $('#bl-exportar').addEventListener('click', async () => {
@@ -246,12 +251,26 @@
       } }),
     ])));
   }
+  function csvHistorial() {
+    // Separador ";" y BOM para que Excel en español lo abra con tildes y columnas bien.
+    const celda = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const cab = ['Línea', 'Guardado', ...window.OmBL.CAMPOS.map(([, e]) => e)];
+    const filas = estado.datos.extractos.map((x) => [
+      x.linea, fecha(x.actualizado || x.creado), ...window.OmBL.CAMPOS.map(([k]) => x.datos[k]),
+    ]);
+    return '\ufeff' + [cab, ...filas].map((f) => f.map(celda).join(';')).join('\r\n');
+  }
+  $('#h-csv').addEventListener('click', async () => {
+    if (!estado.datos.extractos.length) { aviso('No hay extractos que exportar'); return; }
+    const hoy = new Date().toISOString().slice(0, 10);
+    if (await window.om.guardarTexto('Om-extractos-' + hoy + '.csv', csvHistorial(), 'csv')) aviso('Exportado');
+  });
   $('#h-buscar').addEventListener('input', pintarHistorial);
   $('#h-linea').addEventListener('change', pintarHistorial);
 
   // ---------- chat ----------
   function pintarMensaje(m, extras) {
-    const cuerpo = el('div', { class: 'msg ' + m.rol });
+    const cuerpo = el('div', { class: 'msg ' + m.rol + (m.rol === 'om' && m.texto.includes('━') ? ' con-extracto' : '') });
     cuerpo.append(document.createTextNode(m.texto));
     if (m.rol === 'om' && m.texto) {
       const acc = el('div', { class: 'acciones' }, [el('button', { class: 'sec', text: 'Copiar', onclick: () => copiar(m.copiable || m.texto) })]);
@@ -424,6 +443,16 @@
     pintarAjustes(); pintarModo();
   });
   $('#aj-carpeta').addEventListener('click', () => window.om.abrirCarpetaDatos());
+  $('#aj-respaldo').addEventListener('click', async () => {
+    if (await window.om.exportarRespaldo()) aviso('Copia guardada');
+  });
+  $('#aj-importar').addEventListener('click', async () => {
+    const r = await window.om.importarRespaldo();
+    if (r.error) { aviso(r.error); return; }
+    if (!r.ok) return;
+    estado.datos = await window.om.leer();
+    aviso(r.añadidos + ' extracto(s) nuevos · ' + r.total + ' en total');
+  });
 
   // ---------- arranque ----------
   (async function iniciar() {

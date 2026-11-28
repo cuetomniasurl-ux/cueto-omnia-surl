@@ -1,7 +1,7 @@
 {
   "name": "om-pc",
   "productName": "Om",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Om, el asistente de Beatriz, en el PC: extractos de BL y chat.",
   "main": "main.js",
   "author": "Cueto Omnia SURL",
@@ -19,15 +19,14 @@
       "main.js",
       "preload.js",
       "renderer/**",
-      "build/icon.png",
-      "node_modules/**"
+      "build/icon.png"
     ],
     "win": {
       "target": [
         "nsis",
         "portable"
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -38,7 +37,8 @@
     },
     "portable": {
       "artifactName": "Om-Portable-${version}.exe"
-    }
+    },
+    "afterPack": "build/icono-exe.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -46,6 +46,8 @@
   },
   "devDependencies": {
     "electron": "^45.5.0",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "pe-library": "^2.0.3",
+    "resedit": "^3.1.1"
   }
 }

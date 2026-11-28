@@ -76,20 +76,34 @@
     });
   }
 
+  // Busca la etiqueta y devuelve su valor: en la misma línea o en las siguientes.
+  // Respeta columnas: si la etiqueta está en la 2.ª columna de su fila
+  // (separadas por 3+ espacios), toma la 2.ª columna de las filas de abajo.
   function buscarEtiqueta(lineas, campo, re) {
     for (let i = 0; i < lineas.length; i++) {
-      const m = lineas[i].match(re);
+      const lin = lineas[i].trimStart();
+      const m = lin.match(re);
       if (!m) continue;
-      const resto = limpiar(lineas[i].slice(m.index + m[0].length).split(/ {3,}/)[0]);
+      const col = (lin.slice(0, m.index).match(/ {3,}/g) || []).length;
+      const ncols = lin.split(/ {3,}/).length;
+      // La etiqueta termina donde empiece otra columna (3+ espacios), si la hay.
+      const hueco = m[0].search(/ {3,}/);
+      const fin = m.index + (hueco > 0 ? hueco : m[0].length);
+      const resto = limpiar(lin.slice(fin).split(/ {3,}/)[0]);
       const max = MULTILINEA[campo] || 1;
       const partes = [];
       if (resto) partes.push(resto);
       for (let j = i + 1; j < lineas.length && partes.length < max; j++) {
         const sig = lineas[j].trim();
         if (!sig) { if (partes.length) break; continue; }
-        if (esLineaEtiqueta(sig)) break;
+        const segs = sig.split(/ {3,}/);
+        let trozo;
+        if (segs.length === ncols || segs.length > col) trozo = segs[col];
+        else if (col === 0) trozo = segs[0];
+        else break;
+        if (!trozo || esLineaEtiqueta(trozo)) break;
         if (max === 1 && partes.length) break;
-        partes.push(limpiar(sig.split(/ {3,}/)[0]));
+        partes.push(limpiar(trozo));
       }
       const valor = partes.join(', ');
       if (valor) return valor;
