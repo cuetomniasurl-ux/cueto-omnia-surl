@@ -1,6 +1,6 @@
-/* Om — pantalla de Cuentas por pagar a la importadora.
- * Cada BL debe CIF × % (6 por defecto). Se sube el comprobante (PDF o foto),
- * se registra el pago y se aplica a los BL, rebajando su saldo.
+/* Om — pantalla de Cuentas por pagar.
+ * Cada cuenta es una factura (de un BL o de otro concepto) en su moneda; no se calcula ningún %.
+ * Se sube el comprobante (PDF o foto), se registra el pago y se aplica a las facturas, rebajando su saldo.
  */
 (function () {
   'use strict';
@@ -8,12 +8,12 @@
   const L = window.OmCuentasLogica;
   const { el, $ } = A;
 
-  const ESTADOS = { pendiente: 'Pendiente', parcial: 'Parcial', pagado: 'Pagado', 'sin-cif': 'Sin CIF' };
+  const ESTADOS = { pendiente: 'Pendiente', parcial: 'Parcial', pagado: 'Pagado' };
   const pago = { archivo: null, ruta: '', urlVista: '', leido: null }; // comprobante en curso
 
   const datos = () => A.estado.datos;
   const deudas = () => (datos().deudas = datos().deudas || []);
-  const cuentas = () => L.estadoCuentas(datos().extractos, datos().pagos, A.porcentaje(), deudas());
+  const cuentas = () => L.estadoCuentas(datos().extractos, datos().pagos, null, deudas());
   const aplicadoA = (p, c) => (p.aplicaciones || []).filter((a) => L.claveDe(a) === c.key);
   const hoy = () => new Date().toISOString().slice(0, 10);
   const fechaCorta = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
@@ -23,27 +23,15 @@
     const t = L.totales(lista, datos().pagos);
     const monedas = Object.keys(t).length ? Object.keys(t) : ['USD'];
     $('#cu-resumen').replaceChildren(...monedas.map((m) => {
-      const x = t[m] || { aPagar: 0, pagado: 0, saldo: 0, aFavor: 0, sinCif: 0 };
+      const x = t[m] || { aPagar: 0, pagado: 0, saldo: 0, aFavor: 0 };
       return el('div', { class: 'cu-tarjeta' }, [
         el('div', { class: 'cu-moneda', text: m }),
         el('div', { class: 'cu-dato' }, [el('span', { text: 'Total a pagar' }), el('b', { text: A.dinero(x.aPagar, m) })]),
         el('div', { class: 'cu-dato' }, [el('span', { text: 'Pagado' }), el('b', { class: 'ok', text: A.dinero(x.pagado, m) })]),
         el('div', { class: 'cu-dato grande' }, [el('span', { text: 'Saldo pendiente' }), el('b', { class: x.saldo > 0 ? 'mal' : 'ok', text: A.dinero(x.saldo, m) })]),
         x.aFavor ? el('div', { class: 'cu-dato' }, [el('span', { text: 'Saldo a favor' }), el('b', { text: A.dinero(x.aFavor, m) })]) : null,
-        x.sinCif ? el('button', { class: 'sec peq alerta', text: '⚠ ' + x.sinCif + ' BL sin CIF', onclick: () => { $('#cu-estado').value = 'sin-cif'; pintarTabla(); } }) : null,
       ]);
     }));
-  }
-
-  // ---------- tabla de cuentas por BL ----------
-  function guardarCif(id, valor, moneda) {
-    const x = datos().extractos.find((y) => y.id === id);
-    if (!x) return;
-    const pct = x.cif && x.cif.pct != null ? x.cif.pct : A.porcentaje();
-    x.cif = { ...(x.cif || {}), valor, moneda, pct, manual: true };
-    x.actualizado = Date.now();
-    A.guardar({ extractos: datos().extractos });
-    pintar();
   }
 
   function pintarTabla() {
@@ -57,43 +45,17 @@
       (!q || c.nombre.toUpperCase().includes(q) || (c.acreedor || '').toUpperCase().includes(q) || (c.factura || '').toUpperCase().includes(q)));
     const cuerpo = $('#cu-tabla tbody');
     if (!filas.length) {
-      cuerpo.replaceChildren(el('tr', {}, [el('td', { colspan: '9', class: 'vacio', text: lista.length ? 'Nada coincide con el filtro.' : 'Aún no hay BL guardados. Guarda un extracto o un expediente y aparecerá aquí.' })]));
+      cuerpo.replaceChildren(el('tr', {}, [el('td', { colspan: '8', class: 'vacio', text: lista.length ? 'Nada coincide con el filtro.' : 'Aún no hay facturas por pagar. Añádelas con «+ Añadir factura por pagar» o con la carga inicial.' })]));
       return;
     }
-    cuerpo.replaceChildren(...filas.map((c) => {
-      if (c.deudaId) return filaDeuda(c);
-      const inp = el('input', { type: 'text', inputmode: 'decimal', class: 'cu-cif' + (c.valor ? '' : ' falta'), value: c.valor ? String(c.valor).replace('.', ',') : '', placeholder: 'Poner CIF', 'aria-label': 'Valor CIF del BL ' + c.bl });
-      const mon = el('select', { 'aria-label': 'Moneda del BL ' + c.bl }, window.OmBL.MONEDAS.map((m) => el('option', { value: m, text: m, selected: m === c.moneda })));
-      const confirmar = () => {
-        const v = window.OmBL.aNumero(inp.value);
-        if ((v || null) === (c.valor || null) && mon.value === c.moneda) return;
-        if (c.pagado > 0 && v != null && window.OmBL.comision(v, c.pct) < c.pagado - 0.005 &&
-          !confirm('Con ese CIF el BL ' + c.bl + ' quedaría pagado de más. ¿Seguro?')) { inp.value = c.valor ? String(c.valor).replace('.', ',') : ''; return; }
-        guardarCif(c.id, v && v > 0 ? v : null, mon.value);
-      };
-      inp.addEventListener('change', confirmar);
-      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
-      mon.addEventListener('change', confirmar);
-      const pagosBL = datos().pagos.filter((p) => aplicadoA(p, c).length);
-      return el('tr', { class: 'cu-' + c.estado }, [
-        el('td', {}, [el('b', { text: c.bl }), c.deCarga ? el('div', { class: 'cu-etq-fila' }, [el('span', { class: 'etq', text: 'Carga inicial: sin deuda' })]) : null]),
-        el('td', { text: c.cliente || '—', class: c.cliente ? '' : 'tenue' }),
-        el('td', { class: 'cu-cif-celda' }, [inp, mon]),
-        el('td', { class: 'num', text: c.pct == null ? '—' : c.pct + '%' }),
-        el('td', { class: 'num', text: A.dinero(c.aPagar, c.moneda) }),
-        el('td', { class: 'num', text: c.pagado ? A.dinero(c.pagado, c.moneda) : '—', title: detallePagos(c, pagosBL) }),
-        el('td', { class: 'num', text: c.saldo == null ? '—' : A.dinero(Math.max(c.saldo, 0), c.moneda) }),
-        el('td', {}, [el('span', { class: 'cu-estado ' + c.estado, text: ESTADOS[c.estado] })]),
-        el('td', {}, [c.saldo > 0.005 ? el('button', { class: 'sec peq', text: 'Pagar', onclick: () => marcarParaPagar(c) }) : null]),
-      ]);
-    }));
+    cuerpo.replaceChildren(...filas.map(filaDeuda));
   }
 
   function detallePagos(c, pagosDe) {
     return pagosDe.map((p) => fechaCorta(p.fecha) + ' · ' + (p.referencia || 's/ref') + ' · ' + A.dinero(aplicadoA(p, c).reduce((t, a) => t + a.importe, 0), p.moneda)).join('\n');
   }
 
-  // Fila de un saldo inicial de BL o de otra cuenta por pagar: el importe se edita directamente.
+  // Fila de una factura por pagar: el importe y la moneda se editan directamente.
   function filaDeuda(c) {
     const d = deudas().find((x) => x.id === c.deudaId);
     const imp = el('input', { type: 'text', inputmode: 'decimal', class: 'cu-cif', value: String(c.aPagar).replace('.', ','), 'aria-label': 'Importe adeudado de ' + c.nombre });
@@ -111,18 +73,16 @@
     imp.addEventListener('keydown', (e) => { if (e.key === 'Enter') imp.blur(); });
     mon.addEventListener('change', confirmar);
     const pagosDe = datos().pagos.filter((p) => aplicadoA(p, c).length);
-    const sub = c.tipo === 'otra'
-      ? [c.acreedor, c.factura && 'Fac. ' + c.factura, c.fecha && fechaCorta(c.fecha)].filter(Boolean).join(' · ')
-      : (c.concepto || 'Saldo inicial');
+    const sub = [c.tipo === 'otra' ? c.acreedor : c.concepto, c.fecha && fechaCorta(c.fecha)].filter(Boolean).join(' · ');
     return el('tr', { class: 'cu-' + c.estado }, [
       el('td', {}, [el('b', { text: c.nombre }), el('div', { class: 'cu-etq-fila' }, [
-        el('span', { class: 'etq', text: c.tipo === 'otra' ? 'Otra cuenta' : 'Saldo inicial' }),
+        c.tipo === 'otra' ? el('span', { class: 'etq', text: 'Otra cuenta' }) : null,
+        c.importado ? el('span', { class: 'etq', text: 'Carga inicial' }) : null,
         sub ? el('span', { class: 'tenue', text: ' ' + sub }) : null,
         c.documento ? el('button', { class: 'enlace', text: '📄', title: 'Ver factura', onclick: () => window.om.abrirComprobante(c.documento.ruta) }) : null,
       ])]),
       el('td', { text: c.cliente || '—', class: c.cliente ? '' : 'tenue' }),
-      el('td', { class: 'cu-cif-celda tenue', text: c.valor ? 'CIF ' + A.dinero(c.valor, c.moneda) : '—' }),
-      el('td', { class: 'num', text: '—' }),
+      el('td', { text: c.factura || '—', class: c.factura ? '' : 'tenue' }),
       el('td', { class: 'cu-cif-celda' }, [imp, mon]),
       el('td', { class: 'num', text: c.pagado ? A.dinero(c.pagado, c.moneda) : '—', title: detallePagos(c, pagosDe) }),
       el('td', { class: 'num', text: A.dinero(Math.max(c.saldo, 0), c.moneda) }),
@@ -140,23 +100,17 @@
     ]);
   }
 
-  // ---------- añadir deuda: saldo inicial de BL u otra cuenta ----------
+  // ---------- añadir factura por pagar: de un BL u otra cuenta ----------
   const nueva = { documento: null };
   function modoDeuda() {
     const otra = $('#dd-tipo').value === 'otra';
     document.querySelectorAll('.dd-bl').forEach((n) => { n.hidden = otra; });
     document.querySelectorAll('.dd-otra').forEach((n) => { n.hidden = !otra; });
   }
-  function calcularDesdeCif() {
-    const cif = window.OmBL.aNumero($('#dd-cif').value);
-    if (cif) $('#dd-importe').value = String(window.OmBL.comision(cif, A.porcentaje())).replace('.', ',');
-    $('#dd-cif-nota').textContent = cif ? A.porcentaje() + '% de ' + A.dinero(cif, $('#dd-moneda').value) : '';
-  }
   async function facturaDeuda(files) {
     const f = [...files][0];
     if (!f) return;
     if (!/\.pdf$/i.test(f.name)) { $('#dd-aviso').textContent = 'La factura debe ser PDF.'; return; }
-    $('#dd-tipo').value = 'otra'; modoDeuda();
     nueva.documento = { archivo: f, ruta: window.om.rutaDeArchivo(f) };
     const texto = await window.OmPDF.textoDePDF(await f.arrayBuffer());
     const r = L.leerFactura(texto);
@@ -164,10 +118,16 @@
     if (r.moneda) $('#dd-moneda').value = r.moneda;
     if (r.fecha) $('#dd-fecha').value = r.fecha;
     if (r.factura) $('#dd-factura').value = r.factura;
-    if (!$('#dd-concepto').value) $('#dd-concepto').value = r.factura ? 'Factura ' + r.factura : f.name.replace(/\.pdf$/i, '');
+    if ($('#dd-tipo').value === 'otra' && !$('#dd-concepto').value) $('#dd-concepto').value = r.factura ? 'Factura ' + r.factura : f.name.replace(/\.pdf$/i, '');
+    // Si el PDF cita un BL guardado, se propone.
+    if ($('#dd-tipo').value === 'bl' && !$('#dd-bl').value) {
+      const t = texto.toUpperCase();
+      const bl = datos().extractos.map((x) => x.datos.bl).find((b) => b && t.includes(String(b).toUpperCase()));
+      if (bl) $('#dd-bl').value = bl;
+    }
     $('#dd-doc').textContent = '📄 ' + f.name;
     const leidos = [r.importe && 'importe', r.fecha && 'fecha', r.factura && 'nº de factura'].filter(Boolean);
-    $('#dd-aviso').textContent = leidos.length ? 'Leído de la factura: ' + leidos.join(', ') + '. Revisa el concepto y añade.' : 'No pude leer la factura: completa los datos.';
+    $('#dd-aviso').textContent = leidos.length ? 'Leído de la factura: ' + leidos.join(', ') + '. Revisa los datos y añade.' : 'No pude leer la factura: completa los datos.';
   }
   async function añadirDeuda() {
     const av = $('#dd-aviso');
@@ -175,36 +135,34 @@
     const importe = window.OmBL.aNumero($('#dd-importe').value);
     const moneda = $('#dd-moneda').value;
     if (!importe || importe <= 0) { av.textContent = 'Falta el importe adeudado.'; return; }
-    const d = { id: 'DEUDA-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), creado: Date.now(), importe, moneda };
+    const d = { id: 'DEUDA-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), creado: Date.now(), importe, moneda,
+      factura: $('#dd-factura').value.trim(), fecha: $('#dd-fecha').value };
+    if (d.fecha) d.creado = new Date(d.fecha + 'T12:00').getTime();
     if (otra) {
       const concepto = $('#dd-concepto').value.trim();
       if (!concepto) { av.textContent = 'Escribe el concepto.'; return; }
-      Object.assign(d, { tipo: 'otra', concepto, acreedor: $('#dd-acreedor').value.trim(), factura: $('#dd-factura').value.trim(), fecha: $('#dd-fecha').value });
-      if (d.fecha) d.creado = new Date(d.fecha + 'T12:00').getTime();
-      if (nueva.documento) {
-        const g = await window.om.guardarComprobante({
-          origen: nueva.documento.ruta, datos: nueva.documento.ruta ? null : new Uint8Array(await nueva.documento.archivo.arrayBuffer()),
-          nombre: nueva.documento.archivo.name, id: d.id, fecha: d.fecha, expedientes: [],
-        });
-        if (g.error) { av.textContent = g.error; return; }
-        d.documento = { nombre: nueva.documento.archivo.name, ruta: g.ruta };
-      }
+      Object.assign(d, { tipo: 'otra', concepto, acreedor: $('#dd-acreedor').value.trim() });
     } else {
       const bl = $('#dd-bl').value.trim().toUpperCase();
       if (!bl) { av.textContent = 'Escribe el número de BL.'; return; }
-      const previa = deudas().find((x) => x.tipo === 'bl' && x.bl.toUpperCase() === bl);
-      if (previa && !confirm('El BL ' + bl + ' ya tiene saldo inicial (' + A.dinero(previa.importe, previa.moneda) + '). ¿Sustituirlo?')) return;
-      const reg = datos().extractos.find((x) => x.datos.bl.toUpperCase() === bl);
-      if (!previa && reg && reg.cif && reg.cif.valor && !confirm('El BL ' + bl + ' ya debe ' + A.porcentaje() + '% de su CIF. ¿Usar este saldo inicial en su lugar?')) return;
-      if (previa) datos().deudas = deudas().filter((x) => x !== previa);
-      Object.assign(d, { tipo: 'bl', bl, concepto: $('#dd-concepto-bl').value.trim() || 'Saldo inicial', cliente: $('#dd-cliente').value.trim(), cif: window.OmBL.aNumero($('#dd-cif').value) || null });
-      if (previa) d.creado = previa.creado;
+      Object.assign(d, { tipo: 'bl', bl, cliente: $('#dd-cliente').value.trim() });
+    }
+    // Solo se avisa si ya existe la misma factura.
+    const misma = deudas().find((x) => x.tipo === d.tipo && x.moneda === d.moneda && (d.factura ? String(x.factura || '').toUpperCase() === d.factura.toUpperCase() : Math.abs(x.importe - importe) < 0.005) &&
+      (d.tipo === 'bl' ? String(x.bl || '').toUpperCase() === d.bl : String(x.concepto || '').toUpperCase() === d.concepto.toUpperCase()));
+    if (misma && !confirm('Ya hay una factura igual (' + (misma.factura || misma.bl || misma.concepto) + ', ' + A.dinero(misma.importe, misma.moneda) + '). ¿Añadirla otra vez?')) return;
+    if (nueva.documento) {
+      const g = await window.om.guardarComprobante({
+        origen: nueva.documento.ruta, datos: nueva.documento.ruta ? null : new Uint8Array(await nueva.documento.archivo.arrayBuffer()),
+        nombre: nueva.documento.archivo.name, id: d.id, fecha: d.fecha, expedientes: [],
+      });
+      if (g.error) { av.textContent = g.error; return; }
+      d.documento = { nombre: nueva.documento.archivo.name, ruta: g.ruta };
     }
     deudas().push(d);
     A.guardar({ deudas: deudas() });
-    A.aviso('Cuenta añadida: ' + A.dinero(importe, moneda));
-    ['#dd-bl', '#dd-cliente', '#dd-cif', '#dd-importe', '#dd-concepto', '#dd-acreedor', '#dd-factura', '#dd-fecha', '#dd-concepto-bl'].forEach((s) => { $(s).value = ''; });
-    $('#dd-cif-nota').textContent = '';
+    A.aviso('Factura añadida: ' + A.dinero(importe, moneda));
+    ['#dd-bl', '#dd-cliente', '#dd-importe', '#dd-concepto', '#dd-acreedor', '#dd-factura', '#dd-fecha'].forEach((s) => { $(s).value = ''; });
     $('#dd-doc').textContent = '';
     nueva.documento = null;
     av.textContent = '✔ Añadida.';
@@ -273,9 +231,9 @@
     const marcar = new Set((marcados || []).map((b) => b.toUpperCase()));
     $('#pg-bls').replaceChildren(...(pendientes.length ? pendientes.map((c) => el('label', { class: 'pg-bl' }, [
       el('input', { type: 'checkbox', value: c.key, checked: marcar.has(c.key.toUpperCase()) || (!!c.bl && marcar.has(c.bl.toUpperCase())), onchange: pintarReparto }),
-      el('span', { text: c.nombre + (c.tipo === 'otra' ? ' (otra cuenta)' : '') + (c.cliente ? ' · ' + c.cliente : '') }),
+      el('span', { text: c.nombre + (c.factura ? ' · Fac. ' + c.factura : '') + (c.tipo === 'otra' ? ' (otra cuenta)' : '') + (c.cliente ? ' · ' + c.cliente : '') }),
       el('span', { class: 'num', text: 'saldo ' + A.dinero(c.saldo, c.moneda) }),
-    ])) : [el('p', { class: 'tenue', text: 'No hay BL con saldo en ' + moneda + '.' })]));
+    ])) : [el('p', { class: 'tenue', text: 'No hay facturas con saldo en ' + moneda + '.' })]));
     pintarReparto();
   }
 
@@ -290,11 +248,11 @@
   function pintarReparto() {
     const r = reparto();
     const caja = $('#pg-reparto');
-    if (!r.importe) { caja.textContent = 'Escribe el importe para ver a qué BL se aplica.'; return; }
-    const lineas = r.aplicaciones.map((a) => '→ ' + (a.bl || a.nombre) + ': ' + A.dinero(a.importe, r.moneda));
+    if (!r.importe) { caja.textContent = 'Escribe el importe para ver a qué factura se aplica.'; return; }
+    const lineas = r.aplicaciones.map((a) => '→ ' + (a.nombre || a.bl) + ': ' + A.dinero(a.importe, r.moneda));
     if (r.sobrante) lineas.push('Saldo a favor: ' + A.dinero(r.sobrante, r.moneda));
-    if (!r.aplicaciones.length) lineas.push('No hay BL con saldo en ' + r.moneda + ': todo quedaría como saldo a favor.');
-    caja.textContent = (r.marcados.length ? 'Se aplica a los BL marcados:\n' : 'Sin BL marcados: se aplica a los más antiguos.\n') + lineas.join('\n');
+    if (!r.aplicaciones.length) lineas.push('No hay facturas con saldo en ' + r.moneda + ': todo quedaría como saldo a favor.');
+    caja.textContent = (r.marcados.length ? 'Se aplica a las facturas marcadas:\n' : 'Sin facturas marcadas: se aplica a las más antiguas.\n') + lineas.join('\n');
   }
 
   async function registrar() {
@@ -334,7 +292,7 @@
     if (!$('#pg-importe').value) $('#pg-importe').value = String(c.saldo).replace('.', ',');
     pintarReparto();
     $('#pg-panel').scrollIntoView({ behavior: 'smooth' });
-    $('#pg-aviso').textContent = 'Sube el comprobante del pago de ' + (c.tipo === 'otra' ? '«' + c.nombre + '»' : 'el BL ' + c.bl) + '.';
+    $('#pg-aviso').textContent = 'Sube el comprobante del pago de ' + (c.tipo === 'otra' ? '«' + c.nombre + '»' : 'el BL ' + c.bl) + (c.factura ? ' (factura ' + c.factura + ')' : '') + '.';
   }
 
   // ---------- pagos registrados ----------
@@ -345,14 +303,14 @@
     cont.replaceChildren(...lista.map((p) => el('div', { class: 'h-item' }, [
       el('div', { class: 'info' }, [
         el('b', { text: A.dinero(p.importe, p.moneda) + ' · ' + fechaCorta(p.fecha) }),
-        el('div', { text: (p.referencia ? 'Ref. ' + p.referencia + ' · ' : '') + (p.aplicaciones.length ? 'Aplicado a ' + p.aplicaciones.map((a) => (a.bl || a.nombre) + ' (' + A.dinero(a.importe, p.moneda) + ')').join(', ') : 'Sin aplicar') }),
+        el('div', { text: (p.referencia ? 'Ref. ' + p.referencia + ' · ' : '') + (p.aplicaciones.length ? 'Aplicado a ' + p.aplicaciones.map((a) => (a.nombre || a.bl) + ' (' + A.dinero(a.importe, p.moneda) + ')').join(', ') : 'Sin aplicar') }),
         p.sobrante ? el('div', { text: 'Saldo a favor: ' + A.dinero(p.sobrante, p.moneda) }) : null,
       ]),
       el('button', { class: 'sec peq', text: 'Ver comprobante', onclick: async () => {
         if (!(await window.om.abrirComprobante(p.comprobante && p.comprobante.ruta))) A.aviso('No encuentro el comprobante');
       } }),
       el('button', { class: 'sec peq', text: 'Borrar', onclick: () => {
-        if (!confirm('¿Borrar el pago de ' + A.dinero(p.importe, p.moneda) + ' del ' + fechaCorta(p.fecha) + '? Los BL a los que se aplicó vuelven a deber ese importe.')) return;
+        if (!confirm('¿Borrar el pago de ' + A.dinero(p.importe, p.moneda) + ' del ' + fechaCorta(p.fecha) + '? Las facturas a las que se aplicó vuelven a deber ese importe.')) return;
         datos().pagos = datos().pagos.filter((y) => y.id !== p.id);
         A.guardar({ pagos: datos().pagos });
         A.aviso('Pago borrado');
@@ -365,9 +323,9 @@
   function csv() {
     const celda = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
     const num = (v) => (v == null ? '' : String(v).replace('.', ','));
-    const cab = ['Tipo', 'BL / Concepto', 'Acreedor', 'Factura', 'Cliente', 'Moneda', 'Valor CIF', '%', 'A pagar', 'Pagado', 'Saldo', 'Estado', 'Pagos'];
-    const tipo = (c) => (c.tipo === 'otra' ? 'Otra cuenta' : c.inicial ? 'BL (saldo inicial)' : 'BL');
-    const filas = cuentas().map((c) => [tipo(c), c.nombre, c.acreedor || '', c.factura || '', c.cliente, c.moneda, num(c.valor), num(c.pct), num(c.aPagar), num(c.pagado), num(c.saldo == null ? null : Math.max(c.saldo, 0)), ESTADOS[c.estado],
+    const cab = ['Tipo', 'BL / Concepto', 'Acreedor', 'Factura', 'Fecha', 'Cliente', 'Moneda', 'Importe', 'Pagado', 'Saldo', 'Estado', 'Pagos'];
+    const tipo = (c) => (c.tipo === 'otra' ? 'Otra cuenta' : 'BL');
+    const filas = cuentas().map((c) => [tipo(c), c.nombre, c.acreedor || '', c.factura || '', fechaCorta(c.fecha), c.cliente, c.moneda, num(c.aPagar), num(c.pagado), num(c.saldo == null ? null : Math.max(c.saldo, 0)), ESTADOS[c.estado],
       datos().pagos.filter((p) => aplicadoA(p, c).length)
         .map((p) => fechaCorta(p.fecha) + ' ' + (p.referencia || '') + ' ' + num(aplicadoA(p, c).reduce((t, a) => t + a.importe, 0))).join(' | ')]);
     return '﻿' + [cab, ...filas].map((f) => f.map(celda).join(';')).join('\r\n');
@@ -401,8 +359,6 @@
   });
   $('#pg-fecha').value = hoy();
   $('#dd-tipo').addEventListener('change', modoDeuda);
-  $('#dd-cif').addEventListener('input', calcularDesdeCif);
-  $('#dd-moneda').addEventListener('change', calcularDesdeCif);
   $('#dd-añadir').addEventListener('click', añadirDeuda);
   $('#dd-archivo').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; facturaDeuda(f); });
   const zonaDd = $('#dd-soltar');
@@ -420,7 +376,7 @@
       (!cliente || (cliente === '__sin__' ? !c.cliente : c.cliente === cliente)) &&
       (!est || (est === 'debe' ? (c.estado === 'pendiente' || c.estado === 'parcial') : c.estado === est)) &&
       (!q || c.nombre.toUpperCase().includes(q) || (c.acreedor || '').toUpperCase().includes(q) || (c.factura || '').toUpperCase().includes(q)));
-    const nombresEstado = { debe: 'Con saldo', pendiente: 'Pendiente', parcial: 'Parcial', pagado: 'Pagado', 'sin-cif': 'Sin CIF' };
+    const nombresEstado = { debe: 'Con saldo', pendiente: 'Pendiente', parcial: 'Parcial', pagado: 'Pagado' };
     const filtros = [cliente ? 'Cliente: ' + (cliente === '__sin__' ? 'sin cliente' : cliente) : '', est ? 'Estado: ' + nombresEstado[est] : '', q ? 'Búsqueda: «' + q + '»' : ''].filter(Boolean);
     return { filas, totales: L.totales(filas, filtros.length ? [] : datos().pagos), pagos: datos().pagos, filtros, ESTADOS, fechaCorta };
   }

@@ -68,11 +68,32 @@ assert.throws(() => I.leer(I.instruccion()), /plantilla/);
 // La plantilla de la instrucción es un paquete válido.
 const plantilla = I.instruccion().slice(I.instruccion().indexOf('{'), I.instruccion().lastIndexOf('}') + 1);
 assert.strictEqual(JSON.parse(plantilla).formato, 'om-paquete-1');
-// Importe 0 en un BL = ya pagado: queda saldado.
+// Carga inicial: facturas pagadas y pendientes, cada una en su moneda, sin ningún %.
 const C = require('../renderer/cuentas-logica.js');
-const p0 = I.planificar({ extractos: [], deudas: [] }, I.leer(JSON.stringify({ formato: 'om-paquete-1', bls: [{ bl: 'PAGADO1', cif: { valor: 10000 } }], deudas: [{ tipo: 'bl', bl: 'PAGADO1', importe: 0 }] })), 1);
-const c0 = C.estadoCuentas(p0.datos.extractos, [], 6, p0.datos.deudas);
-assert.deepStrictEqual(c0.map((c) => [c.bl, c.aPagar, c.estado]), [['PAGADO1', 0, 'pagado']]);
+const p0 = I.planificar({ extractos: [], deudas: [], pagos: [] }, I.leer(JSON.stringify({ formato: 'om-paquete-1',
+  bls: [{ bl: 'PAGADO1', cliente: 'Cogru' }],
+  deudas: [
+    { tipo: 'bl', bl: 'PAGADO1', factura: 'F-1', importe: 98500, pagado: 98500, moneda: 'CUP' },
+    { tipo: 'bl', bl: 'PAGADO1', factura: 'F-2', importe: 1627.81, pagado: 0, moneda: 'USD' },
+    { tipo: 'bl', bl: 'PARC1', factura: 'F-3', importe: 2000, pagado: 500, moneda: 'USD' },
+    { tipo: 'otra', concepto: 'Almacenaje', factura: 'T-9', importe: 420, estado: 'pagada', moneda: 'USD' },
+    { tipo: 'bl', bl: 'CERO', importe: 0 },
+  ] })), 1);
+const c0 = C.estadoCuentas(p0.datos.extractos, p0.datos.pagos, 6, p0.datos.deudas);
+assert.deepStrictEqual(c0.map((c) => [c.nombre, c.factura, c.moneda, c.aPagar, c.pagado, c.saldo, c.estado]), [
+  ['PAGADO1', 'F-1', 'CUP', 98500, 98500, 0, 'pagado'], ['PAGADO1', 'F-2', 'USD', 1627.81, 0, 1627.81, 'pendiente'],
+  ['PARC1', 'F-3', 'USD', 2000, 500, 1500, 'parcial'], ['Almacenaje', 'T-9', 'USD', 420, 420, 0, 'pagado'],
+]);
+assert.strictEqual(c0[0].cliente, 'Cogru');
+assert.deepStrictEqual(p0.resumen.pagos, { nuevos: 3, repetidos: 0 });
+assert.ok(p0.datos.pagos.every((x) => x.referencia === 'Carga inicial' && x.importado));
+assert.deepStrictEqual(C.totales(c0, p0.datos.pagos), {
+  CUP: { aPagar: 98500, pagado: 98500, saldo: 0, aFavor: 0 }, USD: { aPagar: 4047.81, pagado: 920, saldo: 3127.81, aFavor: 0 },
+});
+// Volver a cargar lo mismo no duplica.
+const p1 = I.planificar({ extractos: p0.datos.extractos, deudas: p0.datos.deudas, pagos: p0.datos.pagos }, I.leer(JSON.stringify({ formato: 'om-paquete-1',
+  deudas: [{ tipo: 'bl', bl: 'PAGADO1', factura: 'F-1', importe: 98500, pagado: 98500, moneda: 'CUP' }] })), 2);
+assert.deepStrictEqual([p1.resumen.deudas.repetidas, p1.datos.pagos.length], [1, 3]);
 for (const f of [I.instruccion, I.instruccionCargaInicial]) {
   const t = f();
   assert.strictEqual(JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)).formato, 'om-paquete-1');

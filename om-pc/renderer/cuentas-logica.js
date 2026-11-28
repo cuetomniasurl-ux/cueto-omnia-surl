@@ -1,6 +1,6 @@
 /* Om — cuentas por pagar a la importadora (lógica pura, sin pantalla).
- * Cada BL guardado debe CIF × porcentaje (6% por defecto). Los pagos se registran
- * con su comprobante y se aplican a los BL, rebajando su saldo.
+ * Cada cuenta es una factura (de un BL o de otro concepto) con su importe y moneda.
+ * Los pagos se registran con su comprobante y se aplican a las cuentas, rebajando su saldo.
  * Funciona en el navegador (window.OmCuentasLogica) y en Node (pruebas).
  */
 (function (root) {
@@ -15,65 +15,46 @@
   const claveDe = (a) => (a.deuda ? 'D:' + a.deuda : claveBL(a.bl));
 
   function estadoDe(aPagar, pagado) {
-    if (aPagar == null) return 'sin-cif';
     const saldo = r2(aPagar - pagado);
     if (saldo <= CERO) return 'pagado';
     return pagado > 0 ? 'parcial' : 'pendiente';
   }
 
-  // Estado de todas las cuentas.
-  //  - extractos: BL guardados; deben CIF × %.
-  //  - deudas: { tipo: 'bl', bl, importe } = saldo inicial de un BL (manda sobre el CIF × %),
-  //            { tipo: 'otra', concepto, importe } = cuenta por pagar que no es de un BL.
-  //  - pagos: con sus aplicaciones ({ bl } o { deuda }).
-  function estadoCuentas(extractos, pagos, pctDefecto, deudas) {
+  // Estado de todas las cuentas. Cada cuenta es una factura/deuda que entra Beatriz
+  // (escrita o desde el PDF) o que viene en la carga inicial; no se calcula ningún %.
+  //  - deudas: { tipo: 'bl', bl, factura, importe, moneda } o { tipo: 'otra', concepto, … }.
+  //  - pagos: con sus aplicaciones ({ deuda: id }; las antiguas { bl } van a la deuda de ese BL en la moneda del pago).
+  function estadoCuentas(extractos, pagos, _pctSinUso, deudas) {
+    const lista = (deudas || []).filter((d) => d && Number(d.importe) > 0);
     const pagadoPor = {};
     for (const p of pagos || []) {
       for (const a of p.aplicaciones || []) {
-        const k = claveDe(a);
-        pagadoPor[k] = r2((pagadoPor[k] || 0) + Number(a.importe || 0));
+        let k = a.deuda ? 'D:' + a.deuda : '';
+        if (!k && a.bl) {
+          const d = lista.find((x) => x.tipo === 'bl' && String(x.bl).toUpperCase() === String(a.bl).toUpperCase() && (x.moneda || 'USD') === (p.moneda || 'USD'));
+          if (d) k = 'D:' + d.id;
+        }
+        if (k) pagadoPor[k] = r2((pagadoPor[k] || 0) + Number(a.importe || 0));
       }
     }
-    const iniciales = new Map((deudas || []).filter((d) => d.tipo === 'bl' && d.bl).map((d) => [claveBL(d.bl), d]));
-    const filas = [];
-    const vistos = new Set();
-    for (const x of extractos || []) {
-      if (!x || !x.datos || !x.datos.bl) continue;
-      const key = claveBL(x.datos.bl);
-      vistos.add(key);
-      const c = x.cif || {};
-      const ini = iniciales.get(key);
-      // BL de la carga inicial de Claude: lo que debe es su saldo inicial (el % ya está calculado).
-      // Nunca se le aplica el % sobre el CIF; sin saldo inicial, no debe nada.
-      const deCarga = !!x.importado && !ini;
-      const pct = c.pct != null ? Number(c.pct) : pctDefecto;
-      const aPagar = ini ? r2(Number(ini.importe)) : deCarga ? 0 : BL.comision(c.valor, pct);
+    const clienteDeBL = (bl) => {
+      const x = (extractos || []).find((e) => e && e.datos && String(e.datos.bl).toUpperCase() === String(bl).toUpperCase());
+      return x ? String(x.cliente || '').trim() : '';
+    };
+    return lista.map((d) => {
+      const key = 'D:' + d.id;
+      const aPagar = r2(Number(d.importe));
       const pagado = pagadoPor[key] || 0;
-      filas.push({
-        key, tipo: 'bl', id: x.id, deudaId: ini ? ini.id : null, inicial: !!ini,
-        bl: x.datos.bl, nombre: x.datos.bl, concepto: ini ? (ini.concepto || 'Saldo inicial') : deCarga ? 'Carga inicial: sin deuda' : '', deCarga,
-        cliente: String(x.cliente || '').trim(),
-        moneda: ini ? ini.moneda || 'USD' : c.moneda || 'USD', valor: c.valor || null, pct: ini || deCarga ? null : pct,
-        aPagar, pagado, saldo: aPagar == null ? null : r2(aPagar - pagado), estado: estadoDe(aPagar, pagado),
-        creado: ini && ini.creado != null ? ini.creado : x.creado || 0,
-      });
-    }
-    // Saldos iniciales de BL que no están en el historial, y cuentas que no son de BL.
-    for (const d of deudas || []) {
-      const key = d.tipo === 'bl' ? claveBL(d.bl) : 'D:' + d.id;
-      if (d.tipo === 'bl' && vistos.has(key)) continue;
-      const aPagar = r2(Number(d.importe) || 0);
-      const pagado = pagadoPor[key] || 0;
-      filas.push({
-        key, tipo: d.tipo, id: null, deudaId: d.id, inicial: d.tipo === 'bl',
-        bl: d.tipo === 'bl' ? d.bl : '', nombre: d.tipo === 'bl' ? d.bl : (d.concepto || 'Cuenta por pagar'),
+      const esBL = d.tipo === 'bl';
+      return {
+        key, tipo: esBL ? 'bl' : 'otra', deudaId: d.id, id: d.id,
+        bl: esBL ? String(d.bl || '').toUpperCase() : '', nombre: esBL ? String(d.bl || '').toUpperCase() : (d.concepto || 'Cuenta por pagar'),
         concepto: d.concepto || '', acreedor: d.acreedor || '', factura: d.factura || '', fecha: d.fecha || '',
-        documento: d.documento || null, cliente: String(d.cliente || '').trim(),
-        moneda: d.moneda || 'USD', valor: d.cif || null, pct: null,
+        documento: d.documento || null, cliente: String(d.cliente || '').trim() || (esBL ? clienteDeBL(d.bl) : ''),
+        moneda: d.moneda || 'USD', importado: !!d.importado,
         aPagar, pagado, saldo: r2(aPagar - pagado), estado: estadoDe(aPagar, pagado), creado: d.creado || 0,
-      });
-    }
-    return filas.sort((a, b) => a.creado - b.creado);
+      };
+    }).sort((x, y) => x.creado - y.creado);
   }
 
   // Reparte un pago entre las cuentas elegidas, de la más antigua a la más nueva.
@@ -85,7 +66,7 @@
       if (resto <= CERO) break;
       if (!(c.saldo > CERO)) continue;
       const parte = r2(Math.min(resto, c.saldo));
-      aplicaciones.push(c.tipo === 'otra' ? { deuda: c.deudaId, nombre: c.nombre, importe: parte } : { bl: c.bl, importe: parte });
+      aplicaciones.push({ deuda: c.deudaId, nombre: c.nombre + (c.factura ? ' · Fac. ' + c.factura : ''), ...(c.bl ? { bl: c.bl } : {}), importe: parte });
       resto = r2(resto - parte);
     }
     return { aplicaciones, sobrante: resto > CERO ? resto : 0 };
@@ -105,10 +86,9 @@
   // Totales por moneda: lo que se debe, lo pagado, el saldo pendiente y el saldo a favor.
   function totales(cuentas, pagos) {
     const t = {};
-    const de = (m) => (t[m] = t[m] || { aPagar: 0, pagado: 0, saldo: 0, aFavor: 0, sinCif: 0 });
+    const de = (m) => (t[m] = t[m] || { aPagar: 0, pagado: 0, saldo: 0, aFavor: 0 });
     for (const c of cuentas) {
       const x = de(c.moneda);
-      if (c.aPagar == null) { x.sinCif++; continue; }
       x.aPagar = r2(x.aPagar + c.aPagar);
       x.pagado = r2(x.pagado + Math.min(c.pagado, c.aPagar));
       x.saldo = r2(x.saldo + Math.max(c.saldo, 0));

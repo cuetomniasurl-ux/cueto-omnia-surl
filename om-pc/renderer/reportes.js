@@ -53,7 +53,7 @@
     const resumen = A.resumenSet();
     const cuerpo = (resumen ? '<div class="filtros">' + esc(resumen) + '</div>' : '') + actuales.map((a) => {
       const cotejo = window.OmBL.formatearCotejo(a.notas || []);
-      const cif = a.cif && a.cif.valor ? 'Valor CIF: ' + A.dinero(a.cif.valor, a.cif.moneda) + ' · ' + A.porcentaje() + '% importadora: ' + A.dinero(window.OmBL.comision(a.cif.valor, A.porcentaje()), a.cif.moneda) : '';
+      const cif = '';
       return '<div class="bloque"><h2>BL ' + esc(a.datos.bl || 'sin número') + (a.cliente ? ' · ' + esc(a.cliente) : '') + '</h2>' +
         '<pre>' + esc(window.OmBL.formatear(a.datos, op)) + '</pre>' +
         (cotejo ? '<h2>Cotejo con el set</h2><pre>' + esc(cotejo) + '</pre>' : '') +
@@ -106,30 +106,28 @@
     const { filas, totales, pagos, filtros, ESTADOS, fechaCorta } = window.OmCuentas.reporte();
     const monedas = Object.keys(totales).length ? Object.keys(totales) : ['USD'];
     let cuerpo = monedas.map((m) => {
-      const t = totales[m] || { aPagar: 0, pagado: 0, saldo: 0, aFavor: 0, sinCif: 0 };
+      const t = totales[m] || { aPagar: 0, pagado: 0, saldo: 0, aFavor: 0 };
       return '<div class="tarjetas"><div class="tarjeta"><span>Moneda</span><b>' + m + '</b></div>' +
         '<div class="tarjeta"><span>Total a pagar</span><b>' + esc(A.dinero(t.aPagar, m)) + '</b></div>' +
         '<div class="tarjeta"><span>Pagado</span><b class="ok">' + esc(A.dinero(t.pagado, m)) + '</b></div>' +
         '<div class="tarjeta"><span>Saldo pendiente</span><b class="' + (t.saldo > 0 ? 'mal' : 'ok') + '">' + esc(A.dinero(t.saldo, m)) + '</b></div>' +
-        (t.aFavor ? '<div class="tarjeta"><span>Saldo a favor</span><b>' + esc(A.dinero(t.aFavor, m)) + '</b></div>' : '') +
-        (t.sinCif ? '<div class="tarjeta"><span>BL sin CIF</span><b class="alerta">' + t.sinCif + '</b></div>' : '') + '</div>';
+        (t.aFavor ? '<div class="tarjeta"><span>Saldo a favor</span><b>' + esc(A.dinero(t.aFavor, m)) + '</b></div>' : '') + '</div>';
     }).join('');
-    cuerpo += '<h2>Cuentas</h2>' + tabla(['BL / Concepto', 'Tipo', 'Cliente', 'Valor CIF', '%', 'A pagar', 'Pagado', 'Saldo', 'Estado'], filas.map((c) => [
-      c.nombre + (c.tipo === 'otra' && (c.acreedor || c.factura) ? ' — ' + [c.acreedor, c.factura && 'Fac. ' + c.factura].filter(Boolean).join(' · ') : ''),
-      c.tipo === 'otra' ? 'Otra cuenta' : c.inicial ? 'Saldo inicial' : 'BL', c.cliente || '—',
-      c.valor ? A.dinero(c.valor, c.moneda) : '—', c.pct != null ? c.pct + '%' : '—', c.aPagar == null ? '—' : A.dinero(c.aPagar, c.moneda),
-      c.pagado ? A.dinero(c.pagado, c.moneda) : '—', c.saldo == null ? '—' : A.dinero(Math.max(c.saldo, 0), c.moneda),
+    cuerpo += '<h2>Facturas</h2>' + tabla(['BL / Concepto', 'Tipo', 'Factura', 'Cliente', 'Importe', 'Pagado', 'Saldo', 'Estado'], filas.map((c) => [
+      c.nombre + (c.tipo === 'otra' && c.acreedor ? ' — ' + c.acreedor : ''),
+      c.tipo === 'otra' ? 'Otra cuenta' : 'BL', (c.factura || '—') + (c.fecha ? ' · ' + fechaCorta(c.fecha) : ''), c.cliente || '—',
+      A.dinero(c.aPagar, c.moneda), c.pagado ? A.dinero(c.pagado, c.moneda) : '—', A.dinero(Math.max(c.saldo, 0), c.moneda),
       { html: '<span class="etq e-' + c.estado + '">' + esc(ESTADOS[c.estado]) + '</span>' },
-    ]), [3, 4, 5, 6, 7]);
+    ]), [4, 5, 6]);
     const keys = new Set(filas.map((c) => c.key));
     const pagosVistos = [...pagos].filter((p) => !filtros.length || (p.aplicaciones || []).some((a) => keys.has(window.OmCuentasLogica.claveDe(a))))
       .sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
     cuerpo += '<h2>Pagos registrados</h2>' + tabla(['Fecha', 'Importe', 'Referencia', 'Aplicado a', 'Saldo a favor'], pagosVistos.map((p) => [
       fechaCorta(p.fecha), A.dinero(p.importe, p.moneda), p.referencia || '—',
-      (p.aplicaciones || []).map((a) => (a.bl || a.nombre) + ' (' + A.dinero(a.importe, p.moneda) + ')').join(', ') || 'Sin aplicar',
+      (p.aplicaciones || []).map((a) => (a.nombre || a.bl) + ' (' + A.dinero(a.importe, p.moneda) + ')').join(', ') || 'Sin aplicar',
       p.sobrante ? A.dinero(p.sobrante, p.moneda) : '—',
     ]), [1, 4]);
-    return { nombre: 'Om-cuentas-por-pagar-' + hoyArchivo() + '.pdf', horizontal: true, html: documento('Cuentas por pagar', 'Servicio de la importadora (CIF × %) y otras cuentas', filtros, cuerpo) };
+    return { nombre: 'Om-cuentas-por-pagar-' + hoyArchivo() + '.pdf', horizontal: true, html: documento('Cuentas por pagar', 'Facturas por pagar, por moneda', filtros, cuerpo) };
   }
 
   // ---------- Calendario ----------

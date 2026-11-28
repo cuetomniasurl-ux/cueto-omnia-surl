@@ -109,7 +109,7 @@ ipcMain.handle('datos:guardar', (_e, parcial) => {
   if (parcial.deudas) d.deudas = parcial.deudas;
   if (parcial.viajes) d.viajes = parcial.viajes;
   if (parcial.bookings) d.bookings = parcial.bookings;
-  if (parcial.ultimaActualizacion) d.ultimaActualizacion = parcial.ultimaActualizacion;
+  if ('ultimaActualizacion' in parcial) d.ultimaActualizacion = parcial.ultimaActualizacion;
   if ('ultimaLecturaSeguimiento' in parcial) d.ultimaLecturaSeguimiento = parcial.ultimaLecturaSeguimiento;
   if (parcial.ajustes) {
     const { claveCifrada, tieneClave, accesos, ...resto } = parcial.ajustes;
@@ -365,8 +365,9 @@ ipcMain.handle('respaldo:importar', async (e) => {
     d.viajes = [...(d.viajes || []), ...entrada.viajes.filter((v) => v && v.key && !ks.has(v.key))];
   }
   if (Array.isArray(entrada.bookings)) {
-    const ns = new Set((d.bookings || []).map((b) => b.numero));
-    d.bookings = [...(d.bookings || []), ...entrada.bookings.filter((b) => b && b.numero && !ns.has(b.numero))];
+    const clave = (b) => (b.numero ? b.numero : b.bl ? 'BL:' + String(b.bl).toUpperCase() : '');
+    const ns = new Set((d.bookings || []).map(clave));
+    d.bookings = [...(d.bookings || []), ...entrada.bookings.filter((b) => b && clave(b) && !ns.has(clave(b)))];
   }
   // Saldos iniciales y otras cuentas: se suman los que no estén ya (por id).
   if (Array.isArray(entrada.deudas)) {

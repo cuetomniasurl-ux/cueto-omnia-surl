@@ -137,30 +137,39 @@
       if (cambio) r.bookings.completados++;
     }
 
-    // Deudas (saldos iniciales de BL y otras cuentas). Repetida = mismo tipo, BL/concepto, importe y moneda.
+    // Deudas: cada factura con su importe total, su moneda y lo que ya se pagó de ella.
+    // Lo pagado entra como un pago de la carga inicial aplicado a esa factura (sin % de nada).
     for (const e of paquete.deudas || []) {
       const tipo = e.tipo === 'otra' ? 'otra' : 'bl';
       const importe = num(e.importe);
-      // En un BL, importe 0 = ya pagado (así no se le genera la deuda de CIF × % que ya no existe).
-      const valido = importe != null && (tipo === 'bl' ? importe >= 0 : importe > 0);
-      if (!valido) { r.avisos.push('Deuda sin importe válido ignorada (' + (e.bl || e.concepto || '?') + ').'); continue; }
-      if (tipo === 'bl' && !up(e.bl)) { r.avisos.push('Saldo inicial sin BL ignorado.'); continue; }
+      if (!(importe > 0)) { r.avisos.push('Factura sin importe válido ignorada (' + (e.bl || e.concepto || '?') + (e.factura ? ' · ' + e.factura : '') + ').'); continue; }
+      if (tipo === 'bl' && !up(e.bl)) { r.avisos.push('Factura de BL sin número de BL ignorada.'); continue; }
       const mon = moneda(e.moneda);
-      const igual = (x) => x.tipo === tipo && x.moneda === mon && Math.abs(Number(x.importe) - importe) < 0.005 &&
-        (tipo === 'bl' ? up(x.bl) === up(e.bl) : up(x.concepto) === up(e.concepto) && up(x.factura) === up(e.factura));
+      const pagadaEntera = /^PAGAD[AO]$/i.test(txt(e.estado));
+      let pagado = num(e.pagado);
+      if (pagado == null) pagado = pagadaEntera ? importe : 0;
+      if (pagado > importe + 0.005) { r.avisos.push('Factura ' + (e.factura || e.bl || e.concepto) + ': lo pagado supera el importe; se deja pagada entera.'); pagado = importe; }
+      const igual = (x) => x.tipo === tipo && x.moneda === mon && Math.abs(Number(x.importe) - importe) < 0.005 && up(x.factura) === up(e.factura) &&
+        (tipo === 'bl' ? up(x.bl) === up(e.bl) : up(x.concepto) === up(e.concepto));
       if (d.deudas.some(igual)) { r.deudas.repetidas++; continue; }
-      if (tipo === 'bl' && d.deudas.some((x) => x.tipo === 'bl' && up(x.bl) === up(e.bl))) {
-        r.avisos.push('El BL ' + up(e.bl) + ' ya tenía saldo inicial: se mantiene el de la app.');
-        continue;
-      }
       const f = fecha(e.fecha, true);
-      d.deudas.push({
+      const deuda = {
         id: id('DEUDA'), tipo, importe, moneda: mon, creado: f ? new Date(f + 'T12:00').getTime() : ya, importado: true,
-        ...(tipo === 'bl'
-          ? { bl: up(e.bl), concepto: txt(e.concepto) || (importe === 0 ? 'Pagado antes de Om' : 'Saldo inicial'), cliente: txt(e.cliente), cif: num(e.cif) }
-          : { concepto: txt(e.concepto) || 'Cuenta por pagar', acreedor: txt(e.acreedor), factura: txt(e.factura), fecha: f }),
-      });
+        factura: txt(e.factura), fecha: f, concepto: txt(e.concepto), cliente: txt(e.cliente),
+        ...(tipo === 'bl' ? { bl: up(e.bl) } : { acreedor: txt(e.acreedor), concepto: txt(e.concepto) || 'Cuenta por pagar' }),
+      };
+      d.deudas.push(deuda);
       r.deudas.nuevas++;
+      if (pagado > 0.005) {
+        const nombre = (tipo === 'bl' ? deuda.bl : deuda.concepto) + (deuda.factura ? ' · Fac. ' + deuda.factura : '');
+        d.pagos.push({
+          id: id('PAGO'), creado: ya, fecha: fecha(e.fechaPago, true) || f, importe: Math.round(pagado * 100) / 100, moneda: mon,
+          referencia: txt(e.referenciaPago) || 'Carga inicial', importado: true, comprobante: null,
+          aplicaciones: [{ deuda: deuda.id, nombre, ...(deuda.bl ? { bl: deuda.bl } : {}), importe: Math.round(pagado * 100) / 100 }], sobrante: 0,
+        });
+        r.pagos.nuevos++;
+      }
+      if (txt(e.cliente) && !d.clientes.includes(txt(e.cliente))) d.clientes.push(txt(e.cliente));
     }
 
     // Pagos. Repetido = misma referencia (o misma fecha + importe sin referencia).
@@ -177,10 +186,11 @@
       for (const a of p.aplicaciones || []) {
         const imp = num(a.importe);
         if (!imp) continue;
-        if (a.bl) { aplicaciones.push({ bl: up(a.bl), importe: imp }); continue; }
-        const deuda = d.deudas.find((x) => x.tipo === 'otra' && up(x.concepto) === up(a.concepto));
-        if (deuda) aplicaciones.push({ deuda: deuda.id, nombre: deuda.concepto, importe: imp });
-        else r.avisos.push('Pago ' + (ref || f) + ': no encuentro la cuenta «' + txt(a.concepto) + '»; esa parte queda sin aplicar.');
+        const deuda = a.bl
+          ? d.deudas.find((x) => x.tipo === 'bl' && up(x.bl) === up(a.bl) && x.moneda === mon && (!a.factura || up(x.factura) === up(a.factura)))
+          : d.deudas.find((x) => x.tipo === 'otra' && up(x.concepto) === up(a.concepto));
+        if (deuda) aplicaciones.push({ deuda: deuda.id, nombre: deuda.bl || deuda.concepto, ...(deuda.bl ? { bl: deuda.bl } : {}), importe: imp });
+        else r.avisos.push('Pago ' + (ref || f) + ': no encuentro la cuenta «' + txt(a.bl || a.concepto) + '» en ' + mon + '; esa parte queda sin aplicar.');
       }
       const aplicado = aplicaciones.reduce((t, a) => t + a.importe, 0);
       d.pagos.push({
@@ -269,18 +279,19 @@
       'Om lo importa de una vez para no empezar de cero.',
       '',
       'FUENTES (usa solo lo que conste en ellas):',
-      '- «Seguimiento de bookings y BL»: BL, buque, viaje, naviera, booking, contenedores, cliente, expediente, factura, CIF.',
-      '- «Deudas pendientes de pago»: lo que se debe hoy a la importadora por cada BL (6% del CIF) y otras cuentas por pagar.',
-      '- «Control por contratos» y «Estado de importaciones»: para completar cliente, factura y CIF si faltan.',
+      '- «Seguimiento de bookings y BL»: BL, buque, viaje, naviera, booking, contenedores, cliente, expediente.',
+      '- El artefacto de cuentas/deudas: las facturas por pagar, separadas por moneda, las ya pagadas y las pendientes.',
+      '- «Control por contratos» y «Estado de importaciones»: para completar cliente y factura si faltan.',
       '- Fechas de contenedores (patio, liberación, extracción, devolución) si constan en el seguimiento.',
       '',
       'REGLAS:',
       '1. No inventes nada. Si un dato no consta, omite el campo o déjalo "".',
       '2. "bls": un elemento por cada BL que tengamos (en curso o ya terminado).',
-      '3. "deudas": para CADA BL incluye un elemento tipo "bl" con lo que se debe HOY del servicio a la importadora',
-      '   (ya descontado lo pagado). Si ya está pagado del todo, pon "importe": 0. Así la app no lo cobra dos veces.',
-      '   Las cuentas que no son de un BL (almacenaje, fletes, etc.) van como tipo "otra", solo si siguen pendientes.',
-      '4. "pagos": déjalo vacío []. Los saldos de "deudas" ya llevan descontado lo pagado; los pagos nuevos los registro en la app.',
+      '3. "deudas": UNA por cada factura, tal como está en el artefacto (pagadas y pendientes), en SU moneda ("USD" o "CUP"):',
+      '   "importe" = total de la factura; "pagado" = lo que ya se pagó de ella (igual al importe si está pagada, 0 si está pendiente).',
+      '   No calcules ningún porcentaje: copia los importes tal cual. Facturas de un BL: tipo "bl" con su "bl";',
+      '   las que no son de un BL (almacenaje, fletes, etc.): tipo "otra" con "concepto" y "acreedor".',
+      '4. "pagos": déjalo vacío []. Lo pagado va dentro de cada factura ("pagado"); los pagos nuevos los registro en la app.',
       '5. "bookings": solo los que siguen en seguimiento SIN BL todavía.',
       '6. Fechas en dd/mm/aaaa (y hh:mm si consta). Importes como números, sin símbolo ni separador de miles (ej.: 1627.81). Moneda: "USD" o "CUP" según la factura; nunca las mezcles ni conviertas.',
       '7. Devuelve SOLO el bloque JSON, completo y válido (o guárdalo como archivo .json), y al final dime en 2 o 3 líneas',
@@ -294,13 +305,14 @@
       '    { "bl": "CWPS26282607", "cliente": "Cogru", "naviera": "CROWLEY", "buque": "QUETZAL", "viaje": "CUB6129",',
       '      "booking": "CAT40287311", "embarcador": "", "consignatario": "", "puertoCarga": "", "puertoDescarga": "MARIEL",',
       '      "contenedores": "XXXU9920023 (40RH)", "bultos": "1450 CASES", "descripcion": "CHICKEN DRUMSTICK", "pesoBruto": "29108.36 KG",',
-      '      "factura": "100629", "cif": { "valor": 27130.13, "moneda": "USD", "pct": 6 },',
+      '      "factura": "100629",',
       '      "expediente": { "numero": "0163", "nombre": "" } }',
       '  ],',
       '  "deudas": [',
-      '    { "tipo": "bl", "bl": "CWPS26282607", "importe": 1627.81, "moneda": "USD", "concepto": "6% pendiente", "cliente": "Cogru" },',
-      '    { "tipo": "bl", "bl": "CWPS26273709", "importe": 0, "moneda": "USD", "concepto": "Pagado" },',
-      '    { "tipo": "otra", "concepto": "Almacenaje", "acreedor": "Terminal Mariel", "factura": "T-77", "fecha": "18/11/2026", "importe": 420, "moneda": "USD" }',
+      '    { "tipo": "bl", "bl": "CWPS26282607", "factura": "F-1021", "fecha": "10/11/2026", "importe": 1627.81, "pagado": 0, "moneda": "USD", "cliente": "Cogru" },',
+      '    { "tipo": "bl", "bl": "CWPS26273709", "factura": "F-0988", "fecha": "02/11/2026", "importe": 98500, "pagado": 98500, "moneda": "CUP" },',
+      '    { "tipo": "bl", "bl": "SMLU9315687A", "factura": "F-1030", "importe": 2000, "pagado": 500, "moneda": "USD" },',
+      '    { "tipo": "otra", "concepto": "Almacenaje", "acreedor": "Terminal Mariel", "factura": "T-77", "fecha": "18/11/2026", "importe": 420, "pagado": 0, "moneda": "USD" }',
       '  ],',
       '  "pagos": [],',
       '  "bookings": [',

@@ -168,7 +168,7 @@
         return [el('label', { for: id, text: etiqueta }), inp];
       };
       pintarCarpeta();
-      const exp = el('div', { class: 'expediente' }, [...campoExp('factura', 'Factura'), ...campoExp('producto', 'Producto'), carpeta, filaCif(a, i)]);
+      const exp = el('div', { class: 'expediente' }, [...campoExp('factura', 'Factura'), ...campoExp('producto', 'Producto'), carpeta]);
       // El nombre de carpeta se actualiza también al corregir BL, buque o viaje.
       campos.addEventListener('input', pintarCarpeta);
       return el('div', { class: 'bloque' }, [cab, cotejo, exp, el('div', { class: 'bloque-cuerpo' }, [campos, previa])]);
@@ -742,16 +742,7 @@
     $('#aj-vacios').checked = !!a.ocultarVacios;
     $('#aj-exp-ruta').textContent = a.carpetaExpedientes || 'Sin elegir';
     $('#aj-seg-ruta').textContent = a.archivoSeguimiento || 'Sin elegir';
-    $('#aj-pct').value = String(porcentaje()).replace('.', ',');
   }
-  $('#aj-pct').addEventListener('change', (e) => {
-    const v = window.OmBL.aNumero(e.target.value);
-    if (v == null || v < 0 || v > 100) { aviso('Porcentaje no válido'); pintarAjustes(); return; }
-    estado.datos.ajustes.porcentajeImportadora = v;
-    guardar({ ajustes: { porcentajeImportadora: v } });
-    aviso('Porcentaje: ' + v + '% (para BL nuevos)');
-    pintarExtractos();
-  });
   $('#aj-separador').addEventListener('change', (e) => {
     estado.datos.ajustes.separador = e.target.value || '━━━━━━━━━━━━━━━━━━━━';
     guardar({ ajustes: { separador: estado.datos.ajustes.separador } });
@@ -884,6 +875,23 @@
     estado.datos = await window.om.leer();
     aviso(r.añadidos + ' extracto(s) nuevos · ' + r.total + ' en total');
   });
+
+  // ---------- vaciar (con copia de seguridad antes) ----------
+  async function vaciar(que, claves, texto) {
+    if (!confirm('¿Vaciar ' + texto + '? Om guarda antes una copia de seguridad.')) return;
+    if (prompt('Para confirmar, escribe VACIAR') !== 'VACIAR') { aviso('No se ha vaciado nada'); return; }
+    const copia = await window.om.respaldoAutomatico('antes-de-vaciar-' + que);
+    const cambios = {};
+    for (const k of claves) { estado.datos[k] = []; cambios[k] = []; }
+    if (que === 'todo') { estado.datos.ultimaActualizacion = null; cambios.ultimaActualizacion = null; }
+    await guardar(cambios);
+    $('#im-aviso').textContent = '';
+    aviso('Vaciado. Copia previa guardada.');
+    alert('Vaciado: ' + texto + '.\nCopia de seguridad previa:\n' + copia + '\n\nYa puedes volver a hacer la carga inicial.');
+    location.reload();
+  }
+  $('#aj-vaciar-cuentas').addEventListener('click', () => vaciar('cuentas', ['deudas', 'pagos'], 'las cuentas por pagar (todas las facturas y pagos)'));
+  $('#aj-vaciar-todo').addEventListener('click', () => vaciar('todo', ['extractos', 'deudas', 'pagos', 'contenedores', 'viajes', 'bookings'], 'TODO: historial de BL, cuentas por pagar, contenedores y calendario'));
 
   // ---------- arranque ----------
   // Para la pantalla de Cuentas por pagar (renderer/cuentas.js).

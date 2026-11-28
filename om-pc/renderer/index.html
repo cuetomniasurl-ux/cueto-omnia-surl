@@ -176,36 +176,33 @@
 
   <!-- CUENTAS POR PAGAR -->
   <section class="vista" id="vista-cuentas">
-    <header class="cab"><h1>Cuentas por pagar</h1><p>Por cada BL se debe a la importadora CIF × %. Añade saldos iniciales u otras cuentas, sube el comprobante de cada pago y Om lo rebaja de lo que cubre.</p><button class="sec peq" id="cu-csv">Exportar a Excel</button><button class="sec peq" data-pdf="cuentas">📄 PDF</button></header>
+    <header class="cab"><h1>Cuentas por pagar</h1><p>Facturas por pagar (de cada BL o de otros conceptos), cada una en su moneda. Añádelas escritas o desde el PDF, sube el comprobante de cada pago y Om lo rebaja de lo que cubre.</p><button class="sec peq" id="cu-csv">Exportar a Excel</button><button class="sec peq" data-pdf="cuentas">📄 PDF</button></header>
     <div id="cu-resumen" class="cu-resumen"></div>
     <div class="cu-cuerpo">
       <div class="cu-izq">
       <details class="panel dd-panel" id="dd-panel">
-        <summary class="cu-h2">Añadir cuenta por pagar</summary>
+        <summary class="cu-h2">+ Añadir factura por pagar</summary>
         <label class="campo">Tipo
           <select id="dd-tipo">
-            <option value="bl">Saldo inicial de un BL (ya se debía)</option>
+            <option value="bl">Factura de un BL</option>
             <option value="otra">Otra cuenta (no es de un BL)</option>
           </select>
         </label>
         <div class="pg-form">
-          <label class="campo dd-bl">BL<input type="text" id="dd-bl" list="dd-lista-bl" placeholder="Número de BL"></label>
-          <label class="campo dd-bl">Cliente (opcional)<input type="text" id="dd-cliente" list="lista-clientes" placeholder="Cliente"></label>
-          <label class="campo dd-bl">Valor CIF (opcional)<input type="text" id="dd-cif" inputmode="decimal" placeholder="Calcula el %"></label>
-          <label class="campo dd-bl">Concepto<input type="text" id="dd-concepto-bl" placeholder="Saldo inicial"></label>
-          <div class="soltar dd-otra dd-soltar" id="dd-soltar">
+          <div class="soltar dd-soltar" id="dd-soltar">
             <p><b>Factura en PDF</b> (opcional): suéltala aquí</p>
             <label class="sec peq">Elegir factura<input type="file" id="dd-archivo" accept=".pdf" hidden></label>
             <p id="dd-doc" class="tenue"></p>
           </div>
+          <label class="campo dd-bl">BL<input type="text" id="dd-bl" list="dd-lista-bl" placeholder="Número de BL"></label>
+          <label class="campo dd-bl">Cliente (opcional)<input type="text" id="dd-cliente" list="lista-clientes" placeholder="Si no, el del BL"></label>
           <label class="campo dd-otra">Concepto<input type="text" id="dd-concepto" placeholder="Ej.: almacenaje, flete interno…"></label>
           <label class="campo dd-otra">Acreedor (a quién)<input type="text" id="dd-acreedor" placeholder="Opcional"></label>
-          <label class="campo dd-otra">Nº factura<input type="text" id="dd-factura" placeholder="Opcional"></label>
-          <label class="campo dd-otra">Fecha<input type="date" id="dd-fecha"></label>
-          <label class="campo">Importe adeudado<input type="text" id="dd-importe" inputmode="decimal" placeholder="0,00"></label>
+          <label class="campo">Nº factura<input type="text" id="dd-factura" placeholder="Opcional"></label>
+          <label class="campo">Fecha<input type="date" id="dd-fecha"></label>
+          <label class="campo">Importe de la factura<input type="text" id="dd-importe" inputmode="decimal" placeholder="0,00"></label>
           <label class="campo">Moneda<select id="dd-moneda"><option>USD</option><option>CUP</option><option>EUR</option></select></label>
         </div>
-        <p class="tenue dd-bl" id="dd-cif-nota"></p>
         <datalist id="dd-lista-bl"></datalist>
         <div class="fila"><button class="pri" id="dd-añadir">Añadir</button></div>
         <p class="aviso" id="dd-aviso"></p>
@@ -223,7 +220,7 @@
           <label class="campo">Moneda<select id="pg-moneda"><option>USD</option><option>CUP</option><option>EUR</option></select></label>
           <label class="campo">Referencia<input type="text" id="pg-referencia" placeholder="Nº de operación"></label>
         </div>
-        <p class="cu-sub">Aplicar a (marca los BL que paga; si no marcas ninguno, va a los más antiguos):</p>
+        <p class="cu-sub">Aplicar a (marca las facturas que paga; si no marcas ninguna, va a las más antiguas):</p>
         <div id="pg-bls" class="pg-bls"></div>
         <pre id="pg-reparto" class="pg-reparto"></pre>
         <div class="fila"><button class="pri" id="pg-registrar">Registrar pago</button><button class="sec" id="pg-limpiar">Limpiar</button></div>
@@ -240,12 +237,11 @@
             <option value="pendiente">Pendiente</option>
             <option value="parcial">Parcial</option>
             <option value="pagado">Pagado</option>
-            <option value="sin-cif">Sin CIF</option>
           </select>
         </div>
         <div class="cu-scroll">
           <table id="cu-tabla">
-            <thead><tr><th>BL / Concepto</th><th>Cliente</th><th>Valor CIF</th><th>%</th><th>A pagar</th><th>Pagado</th><th>Saldo</th><th>Estado</th><th></th></tr></thead>
+            <thead><tr><th>BL / Concepto</th><th>Cliente</th><th>Factura</th><th>Importe</th><th>Pagado</th><th>Saldo</th><th>Estado</th><th></th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -265,11 +261,6 @@
       </label>
       <label class="check"><input type="checkbox" id="aj-vacios"> Ocultar campos vacíos en el extracto</label>
 
-      <h2>Importadora</h2>
-      <label class="campo">Porcentaje sobre el CIF que se paga a la importadora (%)
-        <input type="text" id="aj-pct" inputmode="decimal" style="max-width:120px">
-      </label>
-      <p class="tenue">Se aplica a los BL nuevos. Los BL ya registrados conservan el porcentaje con que se crearon.</p>
 
       <h2>Clientes</h2>
       <p class="tenue">Tu lista de clientes. Renombrar corrige el nombre en todos sus BL; quitar deja esos BL sin cliente. El cliente de cada BL se asigna en Extractos o en Historial.</p>
@@ -294,7 +285,7 @@
       </div>
 
       <h2>Importar desde Claude (paquete)</h2>
-      <p class="tenue"><b>Carga inicial (una vez):</b> todo lo ya hecho (BL con CIF, deudas pendientes, contenedores). <b>Seguimiento:</b> solo BL y bookings en seguimiento, para el calendario. Las dos se importan aquí; Om no pisa ni duplica, te enseña el resumen antes y guarda una copia de seguridad.</p>
+      <p class="tenue"><b>Carga inicial:</b> todo lo ya hecho (BL, facturas pagadas y pendientes en cada moneda, contenedores). <b>Seguimiento:</b> solo BL y bookings en seguimiento, para el calendario. Las dos se importan aquí; Om no pisa ni duplica, te enseña el resumen antes y guarda una copia de seguridad.</p>
       <div class="fila">
         <button class="sec" id="im-instruccion-inicial">📋 Instrucción carga inicial (una vez)</button>
         <button class="sec" id="im-instruccion">📋 Instrucción seguimiento</button>
@@ -303,7 +294,7 @@
       <label class="campo">…o pega aquí el paquete que te dio Claude
         <textarea id="im-texto" rows="5" placeholder='{ "formato": "om-paquete-1", … }'></textarea>
       </label>
-      <label class="check"><input type="checkbox" id="im-reemplazar"> <span><b>Sustituir la carga anterior</b>: quita lo que vino de paquetes de Claude y carga este limpio (para corregir una carga con errores). Lo que hiciste tú en la app se queda: sets revisados, pagos, CIF e importes que cambiaste a mano, contenedores.</span></label>
+      <label class="check"><input type="checkbox" id="im-reemplazar"> <span><b>Sustituir la carga anterior</b>: quita lo que vino de paquetes de Claude y carga este limpio (para corregir una carga con errores). Lo que hiciste tú en la app se queda: sets revisados, pagos, importes que cambiaste a mano, contenedores. Para empezar de cero del todo, usa «Vaciar» más abajo.</span></label>
       <div class="fila"><button class="pri" id="im-revisar">Revisar paquete</button></div>
       <div id="im-resumen" class="panel im-resumen" hidden>
         <pre id="im-resumen-texto" class="pg-reparto"></pre>
@@ -317,6 +308,12 @@
         <button class="sec" id="aj-respaldo">Hacer copia de seguridad</button>
         <button class="sec" id="aj-importar">Recuperar copia</button>
         <button class="sec" id="aj-carpeta">Abrir carpeta de datos</button>
+      </div>
+      <h2>Vaciar</h2>
+      <p class="tenue">Para empezar limpio y volver a cargar. Antes de vaciar, Om guarda una copia de seguridad (se recupera con «Recuperar copia»). Ajustes y clientes se quedan.</p>
+      <div class="fila">
+        <button class="sec alerta" id="aj-vaciar-cuentas">Vaciar cuentas por pagar (facturas y pagos)</button>
+        <button class="sec alerta" id="aj-vaciar-todo">Vaciar todo (historial, cuentas, contenedores, calendario)</button>
       </div>
       <p class="tenue">Recuperar una copia suma sus extractos a los que ya tienes; si un BL está en los dos, se queda el más reciente. La clave de IA no va en la copia.</p>
     </div>
