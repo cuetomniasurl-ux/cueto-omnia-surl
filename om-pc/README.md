@@ -11,7 +11,7 @@ Aplicación de escritorio de Om para Beatriz Aguila Cueto.
 | **Historial** | Extractos guardados en el PC, clasificados por línea de negocio, con buscador. Exporta todo a Excel (CSV). |
 | **Ajustes** | Pleca, ocultar campos vacíos, clave de IA (cifrada con Windows), copia de seguridad y recuperación. |
 
-## Cambios pendientes de la próxima versión
+## Novedades 2.4: Actualizar entiende el JSON de seguimiento
 
 - **⟳ Actualizar entiende también el JSON de seguimiento de Claude** (`om-paquete-1`, o un JSON con `bls`, `bookings` o `viajes`, aunque venga entre ```json```). Da de alta o completa BL y bookings sin pisar ni duplicar, y si trae estados y fechas de buques (`viajes`: estadoPortal, fechaEstado, manifiesto, etd, zarpe, etaNaviera) o de bookings (ultimoEvento, zarpe, etaNaviera…), los aplica al calendario con las mismas reglas que el parte.
 
