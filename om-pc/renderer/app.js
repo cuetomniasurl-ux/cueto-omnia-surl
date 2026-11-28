@@ -969,10 +969,28 @@
     aviso(r.añadidos + ' extracto(s) nuevos · ' + r.total + ' en total');
   });
 
+  // Ventana que pide escribir una palabra para confirmar algo grave.
+  function confirmarEscribiendo(titulo, explicacion, palabra) {
+    return new Promise((resolver) => {
+      const inp = el('input', { type: 'text', placeholder: palabra, 'aria-label': 'Escribe ' + palabra });
+      const ok = el('button', { class: 'pri', text: 'Vaciar', disabled: true });
+      const cerrar = (v) => { fondo.remove(); resolver(v); };
+      inp.addEventListener('input', () => { ok.disabled = inp.value.trim().toUpperCase() !== palabra; });
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !ok.disabled) cerrar(true); if (e.key === 'Escape') cerrar(false); });
+      ok.addEventListener('click', () => cerrar(true));
+      const fondo = el('div', { class: 'modal-fondo' }, [el('div', { class: 'modal panel modal-peq' }, [
+        el('h2', { class: 'cu-h2', text: titulo }), el('p', { class: 'tenue', text: explicacion }), inp,
+        el('div', { class: 'fila modal-botones' }, [ok, el('button', { class: 'sec', text: 'Cancelar', onclick: () => cerrar(false) })]),
+      ])]);
+      document.body.appendChild(fondo);
+      inp.focus();
+    });
+  }
+
   // ---------- vaciar (con copia de seguridad antes) ----------
   async function vaciar(que, claves, texto) {
-    if (!confirm('¿Vaciar ' + texto + '? Om guarda antes una copia de seguridad.')) return;
-    if (prompt('Para confirmar, escribe VACIAR') !== 'VACIAR') { aviso('No se ha vaciado nada'); return; }
+    // Electron no tiene prompt(): la confirmación escrita va en una ventana propia.
+    if (!(await confirmarEscribiendo('¿Vaciar ' + texto + '?', 'Om guarda antes una copia de seguridad. Para confirmar, escribe VACIAR:', 'VACIAR'))) { aviso('No se ha vaciado nada'); return; }
     const copia = await window.om.respaldoAutomatico('antes-de-vaciar-' + que);
     const cambios = {};
     for (const k of claves) { estado.datos[k] = []; cambios[k] = []; }
