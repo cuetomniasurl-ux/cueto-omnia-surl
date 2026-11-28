@@ -76,10 +76,10 @@
       mon.addEventListener('change', confirmar);
       const pagosBL = datos().pagos.filter((p) => aplicadoA(p, c).length);
       return el('tr', { class: 'cu-' + c.estado }, [
-        el('td', {}, [el('b', { text: c.bl })]),
+        el('td', {}, [el('b', { text: c.bl }), c.deCarga ? el('div', { class: 'cu-etq-fila' }, [el('span', { class: 'etq', text: 'Carga inicial: sin deuda' })]) : null]),
         el('td', { text: c.cliente || '—', class: c.cliente ? '' : 'tenue' }),
         el('td', { class: 'cu-cif-celda' }, [inp, mon]),
-        el('td', { class: 'num', text: c.pct + '%' }),
+        el('td', { class: 'num', text: c.pct == null ? '—' : c.pct + '%' }),
         el('td', { class: 'num', text: A.dinero(c.aPagar, c.moneda) }),
         el('td', { class: 'num', text: c.pagado ? A.dinero(c.pagado, c.moneda) : '—', title: detallePagos(c, pagosBL) }),
         el('td', { class: 'num', text: c.saldo == null ? '—' : A.dinero(Math.max(c.saldo, 0), c.moneda) }),

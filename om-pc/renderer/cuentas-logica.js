@@ -43,14 +43,17 @@
       vistos.add(key);
       const c = x.cif || {};
       const ini = iniciales.get(key);
+      // BL de la carga inicial de Claude: lo que debe es su saldo inicial (el % ya está calculado).
+      // Nunca se le aplica el % sobre el CIF; sin saldo inicial, no debe nada.
+      const deCarga = !!x.importado && !ini;
       const pct = c.pct != null ? Number(c.pct) : pctDefecto;
-      const aPagar = ini ? r2(Number(ini.importe)) : BL.comision(c.valor, pct);
+      const aPagar = ini ? r2(Number(ini.importe)) : deCarga ? 0 : BL.comision(c.valor, pct);
       const pagado = pagadoPor[key] || 0;
       filas.push({
         key, tipo: 'bl', id: x.id, deudaId: ini ? ini.id : null, inicial: !!ini,
-        bl: x.datos.bl, nombre: x.datos.bl, concepto: ini ? (ini.concepto || 'Saldo inicial') : '',
+        bl: x.datos.bl, nombre: x.datos.bl, concepto: ini ? (ini.concepto || 'Saldo inicial') : deCarga ? 'Carga inicial: sin deuda' : '', deCarga,
         cliente: String(x.cliente || '').trim(),
-        moneda: ini ? ini.moneda || 'USD' : c.moneda || 'USD', valor: c.valor || null, pct: ini ? null : pct,
+        moneda: ini ? ini.moneda || 'USD' : c.moneda || 'USD', valor: c.valor || null, pct: ini || deCarga ? null : pct,
         aPagar, pagado, saldo: aPagar == null ? null : r2(aPagar - pagado), estado: estadoDe(aPagar, pagado),
         creado: ini && ini.creado != null ? ini.creado : x.creado || 0,
       });

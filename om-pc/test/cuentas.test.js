@@ -69,3 +69,18 @@ assert.ok(cs.filter((c) => c.moneda === 'USD' && c.aPagar != null).every((c) => 
 const lf = C.leerFactura('TERMINAL MARIEL\nFACTURA No. T-77\nFecha: 01/11/2026\nAlmacenaje\nTOTAL USD 320.00');
 assert.deepStrictEqual(lf, { importe: 320, moneda: 'USD', fecha: '2026-11-01', factura: 'T-77' });
 console.log('OK: saldos iniciales y otras cuentas');
+
+// Carga inicial: el importe del saldo ya es el % calculado; nunca se aplica % al CIF de un BL importado.
+{
+  const ext = [
+    { id: 'i1', importado: true, datos: { bl: 'IMPA' }, cif: { valor: 100000, moneda: 'USD', pct: 6 }, creado: 1 },
+    { id: 'i2', importado: true, datos: { bl: 'IMPB' }, cif: { valor: 50000, moneda: 'CUP', pct: 6 }, creado: 2 },
+    { id: 'n1', datos: { bl: 'NUEVO' }, cif: { valor: 1000, moneda: 'USD', pct: 6 }, creado: 3 },
+  ];
+  const ds = [{ id: 'k', tipo: 'bl', bl: 'IMPA', importe: 6000, moneda: 'USD', importado: true }];
+  const cs2 = C.estadoCuentas(ext, [], 6, ds);
+  assert.deepStrictEqual(cs2.map((c) => [c.bl, c.aPagar, c.moneda, c.pct, c.estado]), [
+    ['IMPA', 6000, 'USD', null, 'pendiente'], ['IMPB', 0, 'CUP', null, 'pagado'], ['NUEVO', 60, 'USD', 6, 'pendiente'],
+  ]);
+  console.log('OK: carga inicial sin % encima');
+}
