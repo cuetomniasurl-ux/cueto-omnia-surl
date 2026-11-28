@@ -278,7 +278,59 @@
     ].join('\n');
   }
 
-  const api = { FORMATO, leer, planificar, resumenTexto, instruccion, instruccionCargaInicial, fecha };
+  // ¿Es un JSON de seguimiento? Acepta el formato de Om y, por tolerancia, un JSON con bls/bookings/viajes sin "formato".
+  function paqueteDeTexto(texto) {
+    let t = String(texto || '').trim();
+    const cerca = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (cerca) t = cerca[1].trim();
+    const ini = t.indexOf('{');
+    const fin = t.lastIndexOf('}');
+    if (ini < 0 || fin < ini) return null;
+    let o;
+    try { o = JSON.parse(t.slice(ini, fin + 1)); } catch { return null; }
+    if (!o || typeof o !== 'object') return null;
+    const tieneListas = ['bls', 'bookings', 'viajes', 'buques'].some((k) => Array.isArray(o[k])) || typeof o.parte === 'string';
+    if (o.formato !== FORMATO && !tieneListas) return null;
+    if (!o.formato) o.formato = FORMATO;
+    if (Array.isArray(o.buques) && !o.viajes) o.viajes = o.buques;
+    return o;
+  }
+
+  // Convierte los estados y fechas que traiga el JSON al parte por plecas (para aplicar las reglas del calendario).
+  function jsonAParte(p) {
+    const pleca = '━━━━━━━━━━━━━━━━━━━━';
+    const val = (o, ...ks) => { for (const k of ks) if (o && o[k] != null && String(o[k]).trim() !== '') return Array.isArray(o[k]) ? o[k].join('; ') : String(o[k]).trim(); return ''; };
+    const conFechas = (o) => !!val(o, 'estadoPortal', 'estado_portal', 'fechaEstado', 'fechaEstadoPortal', 'fecha_estado', 'manifiesto', 'etd', 'zarpe', 'fechaZarpe', 'etaNaviera', 'eta_naviera', 'eta', 'ultimoEvento', 'estado');
+    const bloques = [];
+    const viajes = [...(p.viajes || []), ...(p.bls || []).filter(conFechas)];
+    const vistos = new Set();
+    for (const v of viajes) {
+      const buque = val(v, 'buque', 'vessel');
+      if (!buque || !conFechas(v)) continue;
+      const clave = up(buque) + '/' + up(val(v, 'viaje', 'voyage'));
+      if (vistos.has(clave)) continue;
+      vistos.add(clave);
+      bloques.push([
+        'Buque: ' + buque, 'Viaje: ' + val(v, 'viaje', 'voyage'),
+        'Estado portal: ' + val(v, 'estadoPortal', 'estado_portal', 'estado'),
+        'Fecha estado: ' + val(v, 'fechaEstado', 'fechaEstadoPortal', 'fecha_estado', 'etaPortal'),
+        'Manifiesto: ' + val(v, 'manifiesto'), 'ETD: ' + val(v, 'etd'), 'Zarpe: ' + val(v, 'zarpe', 'fechaZarpe'),
+        'ETA naviera: ' + val(v, 'etaNaviera', 'eta_naviera', 'eta'), 'Fuente: ' + val(v, 'fuente', 'fuentes'),
+      ].filter((l) => !/:\s*$/.test(l)).join('\n'));
+    }
+    for (const b of p.bookings || []) {
+      if (!val(b, 'numero') || !(val(b, 'buque') || conFechas(b))) continue;
+      bloques.push([
+        'Booking: ' + val(b, 'numero'), 'Buque: ' + val(b, 'buque'), 'Viaje: ' + val(b, 'viaje'),
+        'Último evento: ' + val(b, 'ultimoEvento', 'estado'), 'ETD: ' + val(b, 'etd'), 'Zarpe: ' + val(b, 'zarpe', 'fechaZarpe'),
+        'ETA naviera: ' + val(b, 'etaNaviera', 'eta_naviera', 'eta'), 'Fuente: ' + val(b, 'fuente', 'fuentes'),
+      ].filter((l) => !/:\s*$/.test(l)).join('\n'));
+    }
+    const texto = bloques.map((b) => pleca + '\n' + b).join('\n') + (bloques.length ? '\n' + pleca : '');
+    return (typeof p.parte === 'string' ? p.parte + '\n' : '') + texto;
+  }
+
+  const api = { paqueteDeTexto, jsonAParte, FORMATO, leer, planificar, resumenTexto, instruccion, instruccionCargaInicial, fecha };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OmImportar = api;
 })(typeof window !== 'undefined' ? window : globalThis);

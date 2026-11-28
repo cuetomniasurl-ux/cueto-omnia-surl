@@ -223,6 +223,35 @@
       $('#cal-estado').textContent = 'Sin novedades: el seguimiento no ha cambiado desde la última vez (modificado ' + cuando + ').';
       return;
     }
+    // JSON de seguimiento (paquete de Claude): da de alta/completa BL y bookings y aplica los estados que traiga.
+    const pj = window.OmImportar && window.OmImportar.paqueteDeTexto(r.texto);
+    if (pj) {
+      if (/AAAA-MM-DD/.test(String(pj.generado || ''))) { $('#cal-estado').textContent = 'El archivo del seguimiento contiene la plantilla, no datos reales.'; return; }
+      const d = datos();
+      const plan = window.OmImportar.planificar({
+        extractos: d.extractos, bookings: d.bookings, deudas: d.deudas, pagos: d.pagos, contenedores: d.contenedores, clientes: d.ajustes.clientes || [],
+      }, pj);
+      Object.assign(d, { extractos: plan.datos.extractos, bookings: plan.datos.bookings, deudas: plan.datos.deudas, pagos: plan.datos.pagos, contenedores: plan.datos.contenedores });
+      d.ajustes.clientes = plan.datos.clientes;
+      A.guardar({ extractos: d.extractos, bookings: d.bookings, deudas: d.deudas, pagos: d.pagos, contenedores: d.contenedores, ajustes: { clientes: d.ajustes.clientes } });
+      const rs = plan.resumen;
+      const altas = 'BL ' + rs.bls.nuevos + ' nuevos / ' + rs.bls.completados + ' completados · bookings ' + rs.bookings.nuevos + ' nuevos / ' + rs.bookings.completados + ' completados';
+      const parteJ = window.OmImportar.jsonAParte(pj);
+      const origenJ = 'JSON «' + r.nombre + '» (modificado ' + cuando + ') · ' + altas;
+      if (parteJ.trim()) {
+        if (aplicarParte(parteJ, origenJ)) {
+          datos().ultimaLecturaSeguimiento = { modificado: r.modificado };
+          A.guardar({ ultimaLecturaSeguimiento: datos().ultimaLecturaSeguimiento });
+        }
+      } else {
+        datos().ultimaLecturaSeguimiento = { modificado: r.modificado };
+        A.guardar({ ultimaLecturaSeguimiento: datos().ultimaLecturaSeguimiento });
+        $('#cal-estado').textContent = '✔ Seguimiento cargado · ' + origenJ + '. No traía estados ni fechas de buques: el calendario se completa con el parte.';
+        pintarResultado({ avisos: rs.avisos }, []);
+        pintar();
+      }
+      return;
+    }
     const p = K.parteDeArchivo(r.texto);
     if (p.origen === 'sin-bloque') {
       $('#cal-estado').textContent = 'El archivo «' + r.nombre + '» aún no trae el bloque del parte. Pídele a Claude, una vez, que añada al artefacto el bloque <pre id="parte-om" hidden> con el parte (va en el texto de «📋 Pedir parte a Claude»).';

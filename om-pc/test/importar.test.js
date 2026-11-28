@@ -81,3 +81,29 @@ for (const f of [I.instruccion, I.instruccionCargaInicial]) {
 assert.match(I.instruccionCargaInicial(), /"deudas"/);
 assert.ok(!/"deudas"/.test(I.instruccion()));
 console.log('OK: importar paquete de Claude');
+
+// ---- Actualizar con JSON de seguimiento ----
+const K = require('../renderer/calendario-logica.js');
+const seg = 'Aquí va:\n```json\n' + JSON.stringify({
+  formato: 'om-paquete-1', generado: '2026-11-28 18:00',
+  bls: [{ bl: 'CWPS26282607', buque: 'QUETZAL', viaje: 'CUB6129', naviera: 'CROWLEY', booking: 'CAT40287311', cliente: 'Cogru' }],
+  viajes: [{ buque: 'QUETZAL', viaje: 'CUB6129', estadoPortal: 'Arribado', fechaEstado: '25/11/2026 20:30', manifiesto: '0627/2026', fuentes: ['portal del Mariel'] },
+           { buque: 'SEABOARD LEGEND', viaje: '010', estadoPortal: 'Pronosticado', fechaEstado: '2026-11-30T10:00' }],
+  bookings: [{ numero: '10012228', buque: 'VIOLET', viaje: '128S', ultimoEvento: 'Load on Vessel', zarpe: '28/11/2026 15:10', etaNaviera: '30/11/2026 08:00' },
+             { numero: '10012389', naviera: 'PUERTO RIO' }],
+}) + '\n```';
+const pj = I.paqueteDeTexto(seg);
+assert.ok(pj && pj.bls.length === 1);
+const parteJ = K.parsearParte(I.jsonAParte(pj));
+assert.deepStrictEqual(parteJ.viajes.map((v) => [v.key, v.estadoPortal, v.fechaArribo, v.etaPortal, v.manifiesto]), [
+  ['QUETZAL / CUB6129', 'Arribado', '2026-11-25T20:30', null, '0627/2026'],
+  ['SEABOARD LEGEND / 010', 'Pronosticado', null, '2026-11-30T10:00', null],
+]);
+assert.deepStrictEqual(parteJ.bookings.map((b) => [b.numero, b.buque, b.estado, b.zarpeConfirmado]), [['10012228', 'VIOLET', 'Load on Vessel', true]]);
+// JSON sin "formato" pero con listas: también vale.
+assert.ok(I.paqueteDeTexto('{"bookings":[{"numero":"1"}]}'));
+assert.strictEqual(I.paqueteDeTexto('Buque: X'), null);
+assert.strictEqual(I.paqueteDeTexto('{"otra":"cosa"}'), null);
+// Un JSON solo con bls/bookings (sin fechas) no genera parte: solo da de alta.
+assert.strictEqual(I.jsonAParte({ bls: [{ bl: 'A', buque: 'X', viaje: '1' }], bookings: [{ numero: '9' }] }), '');
+console.log('OK: Actualizar con JSON');
