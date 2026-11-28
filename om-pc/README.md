@@ -11,7 +11,12 @@ Aplicación de escritorio de Om para Beatriz Aguila Cueto.
 | **Historial** | Extractos guardados en el PC, clasificados por línea de negocio, con buscador. Exporta todo a Excel (CSV). |
 | **Ajustes** | Pleca, ocultar campos vacíos, clave de IA (cifrada con Windows), copia de seguridad y recuperación. |
 
-## Cambios pendientes de la próxima versión
+## Novedades 2.2: importar lo ya hecho y datos protegidos
+
+- **Los datos se mantienen entre versiones.** Viven en `%APPDATA%\Om` (no en la carpeta del programa). Instalar una versión encima no los toca y desinstalar tampoco los borra.
+- **Copias automáticas** en `%APPDATA%\Om\copias`: una al estrenar cada versión nueva, una diaria (se guardan las 30 últimas) y una antes de cada importación.
+- **Archivo dañado:** si `om-datos.json` no se puede leer, se aparta con otro nombre y se recupera la última copia. Nunca se arranca vacío encima.
+
 
 - **Ajustes → Importar lo ya hecho (paquete de Claude).**
   - **📋 Copiar instrucción para Claude** da el formato exacto (`om-paquete-1`). Claude devuelve un JSON con BL (cliente, buque, booking, CIF, expediente…), bookings, deudas (saldos iniciales y otras cuentas), pagos y contenedores con sus pasos.

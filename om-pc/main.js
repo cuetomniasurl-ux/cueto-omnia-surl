@@ -28,12 +28,59 @@ const VACIO = {
   chat: [],
 };
 
+const COPIAS = () => path.join(app.getPath('userData'), 'copias');
+const completar = (d) => ({ ...VACIO, ...d, ajustes: { ...VACIO.ajustes, ...(d.ajustes || {}) } });
+
+// Lee los datos. Si el archivo existe pero está dañado, NUNCA se arranca vacío encima de él:
+// se aparta con otro nombre y se recupera la copia más reciente.
 function leer() {
+  if (!fs.existsSync(ARCHIVO())) return structuredClone(VACIO);
   try {
-    const d = JSON.parse(fs.readFileSync(ARCHIVO(), 'utf8'));
-    return { ...VACIO, ...d, ajustes: { ...VACIO.ajustes, ...(d.ajustes || {}) } };
+    return completar(JSON.parse(fs.readFileSync(ARCHIVO(), 'utf8')));
   } catch {
+    const apartado = ARCHIVO().replace(/\.json$/, '') + '.dañado-' + Date.now() + '.json';
+    try { fs.renameSync(ARCHIVO(), apartado); } catch { /* sin acceso: se intenta igual la copia */ }
+    const copias = fs.existsSync(COPIAS()) ? fs.readdirSync(COPIAS()).filter((f) => f.endsWith('.json')).sort().reverse() : [];
+    for (const f of copias) {
+      try {
+        const d = JSON.parse(fs.readFileSync(path.join(COPIAS(), f), 'utf8'));
+        fs.writeFileSync(ARCHIVO(), JSON.stringify(d, null, 2), 'utf8');
+        console.error('Datos dañados apartados en', apartado, '— recuperada la copia', f);
+        return completar(d);
+      } catch { /* probar la siguiente */ }
+    }
     return structuredClone(VACIO);
+  }
+}
+
+// Copias automáticas: al estrenar una versión nueva y una al día (se guardan las 30 últimas diarias).
+function copiaAutomatica(motivo) {
+  if (!fs.existsSync(ARCHIVO())) return null;
+  fs.mkdirSync(COPIAS(), { recursive: true });
+  const sello = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+  const destino = path.join(COPIAS(), 'Om-copia-' + sello + '-' + motivo + '.json');
+  fs.copyFileSync(ARCHIVO(), destino);
+  return destino;
+}
+
+function copiasAlArrancar() {
+  try {
+    const d = leer();
+    const version = app.getVersion();
+    if (d.versionApp && d.versionApp !== version) copiaAutomatica('antes-de-version-' + version);
+    const hoy = new Date().toISOString().slice(0, 10);
+    if (fs.existsSync(ARCHIVO()) && d.ultimaCopiaDiaria !== hoy) {
+      copiaAutomatica('diaria');
+      d.ultimaCopiaDiaria = hoy;
+      const diarias = fs.readdirSync(COPIAS()).filter((f) => f.endsWith('-diaria.json')).sort();
+      for (const f of diarias.slice(0, Math.max(diarias.length - 30, 0))) fs.rmSync(path.join(COPIAS(), f), { force: true });
+    }
+    if (fs.existsSync(ARCHIVO()) && (d.versionApp !== version || d.ultimaCopiaDiaria === hoy)) {
+      d.versionApp = version;
+      escribir(d);
+    }
+  } catch (err) {
+    console.error('No se pudo hacer la copia automática:', err.message);
   }
 }
 
@@ -253,7 +300,7 @@ ipcMain.handle('respaldo:automatico', (_e, motivo) => {
   const d = leer();
   delete d.ajustes.claveCifrada;
   delete d.ajustes.accesos;
-  const carpeta = path.join(app.getPath('userData'), 'copias');
+  const carpeta = COPIAS();
   fs.mkdirSync(carpeta, { recursive: true });
   const sello = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
   const ruta = path.join(carpeta, 'Om-copia-' + sello + '-' + String(motivo || 'auto').replace(/[^a-z0-9-]/gi, '') + '.json');
@@ -350,7 +397,7 @@ if (!app.requestSingleInstanceLock()) {
     const [w] = BrowserWindow.getAllWindows();
     if (w) { if (w.isMinimized()) w.restore(); w.focus(); }
   });
-  app.whenReady().then(crearVentana);
+  app.whenReady().then(() => { copiasAlArrancar(); crearVentana(); });
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', () => {
     for (const t of temporales) { try { fs.rmSync(t, { recursive: true, force: true }); } catch { /* en uso */ } }

@@ -1,7 +1,7 @@
 {
   "name": "om-pc",
   "productName": "Om",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Om, el asistente de Beatriz, en el PC: extractos de BL y chat.",
   "main": "main.js",
   "author": "Cueto Omnia SURL",
@@ -35,7 +35,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "shortcutName": "Om",
-      "artifactName": "Om-Instalador-${version}.exe"
+      "artifactName": "Om-Instalador-${version}.exe",
+      "deleteAppDataOnUninstall": false
     },
     "portable": {
       "artifactName": "Om-Portable-${version}.exe"
