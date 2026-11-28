@@ -1,0 +1,300 @@
+/* Om — pantalla del Calendario de buques (salidas y llegadas) y bookings en seguimiento.
+ * Reglas en calendario-logica.js. Sin APIs: el seguimiento lo hace Claude (Om agente); la app le prepara
+ * el pedido y luego lee el parte que Beatriz pega, aplica las reglas y guarda el historial.
+ */
+(function () {
+  'use strict';
+  const A = window.OmApp;
+  const K = window.OmCalLogica;
+  const { el, $ } = A;
+  const datos = () => A.estado.datos;
+  const guardados = () => (datos().viajes = datos().viajes || []);
+  const bookings = () => (datos().bookings = datos().bookings || []);
+  const ahoraLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+  const fh = (v) => (v ? new Date(v).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
+  const diaClave = (v) => String(v || '').slice(0, 10);
+  const est = { mes: (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })(), dia: null, abierto: null };
+
+  // Bookings enlazados a un BL guardado: por el número de booking que trae el BL o el BL puesto a mano.
+  function blDeBooking(b) {
+    if (b.bl) return b.bl;
+    const x = datos().extractos.find((e) => e.datos.booking && e.datos.booking.toUpperCase() === String(b.numero).toUpperCase());
+    return x ? x.datos.bl : '';
+  }
+
+  // Buque/viaje del booking: el que dio la naviera o, si no, el de su BL enlazado.
+  function buqueDeBooking(b) {
+    if (b.buque) return { buque: b.buque, viaje: b.viaje };
+    const bl = blDeBooking(b);
+    const x = bl && datos().extractos.find((e) => e.datos.bl.toUpperCase() === bl.toUpperCase());
+    return x && x.datos.buque ? { buque: x.datos.buque.toUpperCase(), viaje: (x.datos.viaje || '').toUpperCase(), delBL: true } : { buque: '', viaje: '' };
+  }
+
+  function todos() {
+    const desdeBL = K.viajesDesdeBL(datos().extractos, datos().contenedores);
+    const conBookings = K.añadirBookings(desdeBL, bookings());
+    return K.combinar(conBookings, guardados()).map((v) => ({ ...v, cls: K.clasificar(v) }));
+  }
+
+  // ---------- calendario mensual ----------
+  function pintarMes(lista) {
+    const m = est.mes;
+    $('#cal-mes').textContent = m.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+    const eventos = {};
+    const add = (dia, ev) => { (eventos[dia] = eventos[dia] || []).push(ev); };
+    for (const v of lista) {
+      if (v.cls.enCalendario && v.cls.llegada) add(diaClave(v.cls.llegada), { v, tipo: v.cls.tipo, que: 'llegada' });
+      if (v.cls.salida && (v.conCarga)) add(diaClave(v.cls.salida.fecha), { v, tipo: 'salida', que: 'salida', real: v.cls.salida.real });
+    }
+    const primero = (m.getDay() + 6) % 7; // lunes = 0
+    const dias = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+    const hoy = diaClave(ahoraLocal());
+    const celdas = [];
+    for (let i = 0; i < primero; i++) celdas.push(el('div', { class: 'cal-dia fuera' }));
+    for (let d = 1; d <= dias; d++) {
+      const clave = m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+      const evs = eventos[clave] || [];
+      celdas.push(el('button', {
+        class: 'cal-dia' + (evs.length ? ' con' : '') + (clave === hoy ? ' hoy' : '') + (est.dia === clave ? ' sel' : ''),
+        type: 'button', disabled: !evs.length, 'aria-label': d + (evs.length ? ': ' + evs.length + ' movimiento(s)' : ''),
+        onclick: () => { est.dia = est.dia === clave ? null : clave; pintar(); },
+      }, [
+        el('span', { class: 'cal-num', text: String(d) }),
+        ...evs.slice(0, 3).map((e) => el('span', { class: 'cal-ev ' + e.tipo, title: e.v.buque + ' ' + e.v.viaje, text: (e.que === 'salida' ? '🛫 ' : '🛬 ') + e.v.buque.split(' ').slice(-1)[0] })),
+        evs.length > 3 ? el('span', { class: 'cal-mas', text: '+' + (evs.length - 3) }) : null,
+      ]));
+    }
+    $('#cal-cuadricula').replaceChildren(...celdas);
+    // Detalle del día elegido.
+    const det = $('#cal-detalle');
+    if (!est.dia || !eventos[est.dia]) { det.replaceChildren(); return; }
+    det.replaceChildren(el('h3', { text: new Date(est.dia + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }) }),
+      ...eventos[est.dia].map((e) => tarjetaViaje(e.v, e.que)));
+  }
+
+  function etiquetaTipo(v) {
+    const c = v.cls;
+    if (!c.enCalendario) return el('span', { class: 'cal-badge fuera', text: 'En seguimiento' });
+    return el('span', { class: 'cal-badge ' + c.tipo, text: c.etiqueta + (c.vencida ? ' · ETA vencida' : '') });
+  }
+
+  function tarjetaViaje(v, que) {
+    const c = v.cls;
+    const carga = [
+      ...(v.bls || []).map((b) => 'BL ' + b.bl + (b.cliente ? ' · ' + b.cliente : '') + (b.contenedores.length ? ' · ' + b.contenedores.length + ' cont.' : '')),
+      ...(v.bookings || []).map((b) => 'Booking ' + b.numero + (b.cliente ? ' · ' + b.cliente : '') + (b.producto ? ' · ' + b.producto : '')),
+    ];
+    return el('div', { class: 'cal-viaje' }, [
+      el('div', { class: 'cal-viaje-cab' }, [
+        el('b', { text: v.buque + (v.viaje ? ' · ' + v.viaje : '') }), etiquetaTipo(v),
+        el('span', { class: 'flex' }),
+        el('button', { class: 'sec peq', text: est.abierto === v.key ? 'Cerrar' : 'Editar / historial', onclick: () => { est.abierto = est.abierto === v.key ? null : v.key; pintar(); } }),
+      ]),
+      el('div', { class: 'tenue', text: [
+        que === 'salida' ? (c.salida.real ? 'Zarpó ' : 'Salida estimada ') + fh(c.salida.fecha) : null,
+        c.llegada ? (c.tipo === 'arribado' ? 'Arribó ' : 'ETA ') + fh(c.llegada) : null,
+        v.manifiesto ? 'Manifiesto ' + v.manifiesto : null, v.naviera || null,
+      ].filter(Boolean).join(' · ') }),
+      el('div', { class: 'cal-motivo', text: c.motivo }),
+      carga.length ? el('div', { class: 'cal-carga', text: carga.join(' | ') }) : null,
+      v.notaActualizacion ? el('div', { class: 'tenue', text: 'Última búsqueda: ' + v.notaActualizacion }) : null,
+      est.abierto === v.key ? editorViaje(v) : null,
+    ]);
+  }
+
+  // Edición a mano de un viaje (queda en el historial con fuente «a mano»).
+  function editorViaje(v) {
+    const campos = [
+      ['etd', 'ETD (salida estimada)', 'datetime-local'], ['fechaZarpe', 'Zarpe real', 'datetime-local'], ['etaNaviera', 'ETA naviera', 'datetime-local'],
+      ['estadoPortal', 'Estado en el portal', 'text'], ['etaPortal', 'ETA portal', 'datetime-local'], ['fechaArribo', 'Arribo (portal)', 'datetime-local'], ['manifiesto', 'Manifiesto', 'text'],
+    ];
+    const inputs = {};
+    const zarpe = el('input', { type: 'checkbox', checked: !!v.zarpeConfirmado });
+    const form = el('div', { class: 'cal-editor' }, [
+      ...campos.map(([k, n, t]) => el('label', { class: 'campo' }, [document.createTextNode(n), (inputs[k] = el('input', { type: t, value: v[k] || '' }))])),
+      el('label', { class: 'check' }, [zarpe, document.createTextNode(' Zarpe confirmado')]),
+      el('div', { class: 'fila' }, [el('button', { class: 'pri peq', text: 'Guardar', onclick: () => {
+        const cambios = { key: v.key, fuentes: ['a mano'], zarpeConfirmado: zarpe.checked, origenEstado: 'portal' };
+        for (const [k] of campos) cambios[k] = inputs[k].value.trim() || null;
+        const r = K.aplicar(guardados(), [cambios], new Date().toISOString());
+        // Lo vaciado a mano también se borra.
+        const g = r.viajes.find((x) => x.key === v.key);
+        for (const [k] of campos) if (!inputs[k].value.trim() && g[k]) { g.cambios.push({ cuando: new Date().toISOString(), campo: k, antes: g[k], despues: '', fuente: 'a mano' }); delete g[k]; }
+        if (!zarpe.checked && g.zarpeConfirmado) { g.zarpeConfirmado = false; }
+        Object.assign(g, { buque: v.buque, viaje: v.viaje, naviera: v.naviera });
+        datos().viajes = r.viajes;
+        A.guardar({ viajes: datos().viajes });
+        A.aviso('Guardado');
+        est.abierto = null;
+        pintar();
+      } })]),
+      el('details', {}, [el('summary', { text: 'Historial de cambios (' + (v.cambios || []).length + ')' }),
+        ...[...(v.cambios || [])].reverse().map((c) => el('div', { class: 'tenue', text: new Date(c.cuando).toLocaleString('es-ES') + ' · ' +
+          ((K.CAMPOS.find(([k]) => k === c.campo) || [, c.campo])[1]) + ': ' + (c.antes === '' || c.antes == null ? '—' : String(c.antes).replace('T', ' ')) + ' → ' + (c.despues === '' ? 'borrado' : String(c.despues).replace('T', ' ')) + ' (' + c.fuente + ')' }))]),
+    ]);
+    return form;
+  }
+
+  // ---------- listas ----------
+  function pintarListas(lista) {
+    const ya = new Date();
+    const en30 = new Date(ya.getTime() + 30 * 864e5);
+    const prox = [];
+    for (const v of lista) {
+      if (v.cls.enCalendario && v.cls.llegada && new Date(v.cls.llegada) >= new Date(ya.getTime() - 864e5) && new Date(v.cls.llegada) <= en30) prox.push({ v, f: v.cls.llegada, que: 'llegada' });
+      if (v.conCarga && v.cls.salida && !v.cls.salida.real && new Date(v.cls.salida.fecha) >= ya && new Date(v.cls.salida.fecha) <= en30) prox.push({ v, f: v.cls.salida.fecha, que: 'salida' });
+    }
+    prox.sort((a, b) => new Date(a.f) - new Date(b.f));
+    $('#cal-proximos').replaceChildren(...(prox.length ? prox.map(({ v, f, que }) => {
+      const dias = Math.round((new Date(f) - ya) / 864e5);
+      return el('div', { class: 'cal-prox' }, [
+        el('span', { class: 'cal-prox-dias', text: dias <= 0 ? 'hoy' : dias === 1 ? 'mañana' : 'en ' + dias + ' d' }),
+        el('span', { text: (que === 'salida' ? '🛫 Sale ' : '🛬 Llega ') + v.buque + (v.viaje ? ' · ' + v.viaje : '') + ' — ' + fh(f) }),
+        que === 'llegada' ? etiquetaTipo(v) : null,
+      ]);
+    }) : [el('p', { class: 'tenue', text: 'Nada en los próximos 30 días.' })]));
+    const fuera = lista.filter((v) => v.conCarga && !v.cls.enCalendario);
+    $('#cal-fuera').replaceChildren(...(fuera.length ? fuera.map((v) => tarjetaViaje(v)) : [el('p', { class: 'tenue', text: 'Ninguno.' })]));
+  }
+
+  // ---------- bookings en seguimiento ----------
+  function pintarBookings() {
+    const sinSet = bookings().filter((b) => !blDeBooking(b));
+    const alerta = $('#cal-alerta-sinset');
+    alerta.hidden = !sinSet.length;
+    alerta.textContent = '⚠ Bookings sin set (' + sinSet.length + '): ' + sinSet.map((b) => b.numero + (b.cliente ? ' · ' + b.cliente : '')).join(', ');
+    const cuerpo = $('#bk-tabla tbody');
+    if (!bookings().length) { cuerpo.replaceChildren(el('tr', {}, [el('td', { colspan: '7', class: 'vacio', text: 'Sin bookings en seguimiento. Añádelos con «+ Booking en seguimiento».' })])); return; }
+    cuerpo.replaceChildren(...bookings().map((b) => {
+      const bl = blDeBooking(b);
+      const inpBl = el('input', { type: 'text', value: b.bl || '', placeholder: bl ? bl + ' (automático)' : 'Enlazar BL…', class: 'cu-cif', list: 'cal-lista-bl' });
+      inpBl.addEventListener('change', () => { b.bl = inpBl.value.trim().toUpperCase(); A.guardar({ bookings: bookings() }); pintar(); });
+      return el('tr', {}, [
+        el('td', {}, [el('b', { text: b.numero }), el('div', { class: 'tenue', text: b.naviera || '' })]),
+        el('td', { text: [b.cliente, b.producto].filter(Boolean).join(' · ') || '—' }),
+        (() => { const bv = buqueDeBooking(b); return el('td', { text: bv.buque ? bv.buque + (bv.viaje ? ' · ' + bv.viaje : '') + (bv.delBL ? ' (del BL)' : '') : 'Sin buque asignado' }); })(),
+        el('td', { text: b.estado || '—', title: b.nota || '' }),
+        el('td', { text: [b.etd && 'ETD ' + fh(b.etd), b.etaNaviera && 'ETA ' + fh(b.etaNaviera)].filter(Boolean).join(' · ') || '—' }),
+        el('td', {}, [inpBl, bl ? null : el('div', { class: 'cu-estado parcial', text: 'Sin set' })]),
+        el('td', {}, [el('button', { class: 'sec peq icono', text: '✕', title: 'Quitar del seguimiento', onclick: () => {
+          if (!confirm('¿Quitar el booking ' + b.numero + ' del seguimiento?')) return;
+          datos().bookings = bookings().filter((x) => x !== b);
+          A.guardar({ bookings: datos().bookings }); pintar();
+        } })]),
+      ]);
+    }));
+  }
+
+  function añadirBooking() {
+    const numero = $('#bk-numero').value.trim().toUpperCase();
+    if (!numero) { A.aviso('Escribe el número de booking'); return; }
+    if (bookings().some((b) => b.numero === numero)) { A.aviso('Ese booking ya está en seguimiento'); return; }
+    bookings().push({
+      numero, naviera: $('#bk-naviera').value.trim().toUpperCase(),
+      cliente: $('#bk-cliente').value.trim(), producto: $('#bk-producto').value.trim(),
+      buque: $('#bk-buque').value.trim().toUpperCase(), viaje: $('#bk-viaje').value.trim().toUpperCase(),
+      creado: Date.now(), cambios: [],
+    });
+    A.guardar({ bookings: bookings() });
+    ['#bk-numero', '#bk-cliente', '#bk-producto', '#bk-buque', '#bk-viaje', '#bk-naviera'].forEach((s) => { $(s).value = ''; });
+    $('#bk-panel').open = false;
+    A.aviso('Booking ' + numero + ' en seguimiento');
+    pintar();
+  }
+
+  // ---------- Parte de Claude ----------
+  // 1) «Pedir parte»: copia el pedido para Claude. 2) «Pegar parte»: la app lo lee y actualiza.
+  async function pedirParte() {
+    const lista = todos().filter((v) => v.conCarga);
+    const texto = K.pedidoParte(lista, bookings().map((b) => ({ ...b, ...buqueDeBooking(b) })), new Date().toLocaleString('es-ES'));
+    $('#cal-pedido').textContent = texto;
+    $('#cal-pedido-panel').hidden = false;
+    $('#cal-pegar-panel').hidden = true;
+    await A.copiar(texto);
+  }
+
+  function aplicarParte() {
+    const texto = $('#cal-parte-texto').value;
+    const p = K.parsearParte(texto);
+    if (!p.viajes.length && !p.bookings.length) {
+      $('#cal-estado').textContent = 'No encontré ningún bloque de buque ni de booking en ese texto. Revisa que sea el parte de Claude con «Buque:» / «Booking:».';
+      return;
+    }
+    const cuando = new Date().toISOString();
+    const avisos = [];
+    // Solo buques/viajes con carga tuya (de los BL o de bookings); lo demás se ignora y se avisa.
+    const conocidos = new Set(todos().filter((v) => v.conCarga).map((v) => v.key));
+    const deBookingsParte = p.bookings.filter((b) => b.buque).map((b) => K.claveViaje(b.buque, b.viaje));
+    const viajesOk = p.viajes.filter((v) => conocidos.has(v.key) || deBookingsParte.includes(v.key));
+    p.viajes.filter((v) => !viajesOk.includes(v)).forEach((v) => avisos.push(v.key + ': no lleva carga tuya registrada, se ignora (si es tuyo, añade su BL o su booking).'));
+    // Bookings: solo los que están en seguimiento.
+    const cambiosBk = [];
+    for (const e of p.bookings) {
+      const b = bookings().find((x) => x.numero === e.numero);
+      if (!b) { avisos.push('Booking ' + e.numero + ': no está en seguimiento, se ignora.'); continue; }
+      for (const k of ['buque', 'viaje', 'estado', 'etd', 'zarpeConfirmado', 'fechaZarpe', 'etaNaviera']) {
+        if (e[k] === null || e[k] === undefined || b[k] === e[k]) continue;
+        (b.cambios = b.cambios || []).push({ cuando, campo: k, antes: b[k] == null ? '' : b[k], despues: e[k], fuente: (e.fuentes || []).join(', ') });
+        cambiosBk.push({ key: 'Booking ' + b.numero, nombre: k, antes: b[k], despues: e[k] });
+        b[k] = e[k];
+      }
+      if (e.nota) b.nota = e.nota;
+    }
+    // Fechas de naviera de los bookings con buque: pasan a su viaje.
+    const deBookings = p.bookings.filter((e) => e.buque && bookings().some((b) => b.numero === e.numero))
+      .map((e) => ({ key: K.claveViaje(e.buque, e.viaje), etd: e.etd, zarpeConfirmado: e.zarpeConfirmado, fechaZarpe: e.fechaZarpe, etaNaviera: e.etaNaviera, fuentes: e.fuentes }));
+    const ap = K.aplicar(guardados(), [...viajesOk, ...deBookings], cuando);
+    const lista = todos();
+    for (const g of ap.viajes) {
+      const v = lista.find((x) => x.key === g.key) || viajesOk.find((x) => x.key === g.key);
+      if (v) Object.assign(g, { buque: v.buque, viaje: v.viaje, naviera: v.naviera || g.naviera });
+    }
+    datos().viajes = ap.viajes;
+    const cambios = [...ap.resumen, ...cambiosBk];
+    datos().ultimaActualizacion = { cuando, cambios: cambios.length, avisos };
+    A.guardar({ viajes: datos().viajes, bookings: bookings(), ultimaActualizacion: datos().ultimaActualizacion });
+    $('#cal-parte-texto').value = '';
+    $('#cal-pegar-panel').hidden = true;
+    $('#cal-pedido-panel').hidden = true;
+    $('#cal-estado').textContent = '✔ Parte aplicado ' + new Date().toLocaleString('es-ES') + ' · ' + p.viajes.length + ' buque(s), ' + p.bookings.length + ' booking(s), ' + cambios.length + ' cambio(s).';
+    pintarResultado({ avisos }, cambios);
+    pintar();
+  }
+
+  const legible = (v) => (v == null || v === '' ? '—' : v === true ? 'Sí' : v === false ? 'No' : /^\d{4}-\d{2}-\d{2}T/.test(String(v)) ? fh(v) : String(v));
+
+  function pintarResultado(r, cambios) {
+    const caja = $('#cal-resultado');
+    caja.replaceChildren(
+      ...(r.avisos || []).map((a) => el('p', { class: 'aviso', text: '⚠ ' + a })),
+      cambios.length ? el('ul', {}, cambios.map((c) => el('li', { text: c.key + ' — ' + c.nombre + ': ' + legible(c.antes) + ' → ' + legible(c.despues) }))) : el('p', { class: 'tenue', text: 'Sin cambios.' }),
+    );
+    caja.hidden = false;
+  }
+
+  function pintar() {
+    const lista = todos();
+    pintarMes(lista);
+    pintarListas(lista);
+    pintarBookings();
+    const u = datos().ultimaActualizacion;
+    if (u && !$('#cal-estado').textContent) $('#cal-estado').textContent = 'Último parte aplicado: ' + new Date(u.cuando).toLocaleString('es-ES') + ' · ' + u.cambios + ' cambio(s).';
+    const navs = [...new Set([...datos().extractos.map((x) => x.datos.naviera), ...bookings().map((b) => b.naviera)].filter(Boolean))].sort();
+    $('#bk-lista-navieras').replaceChildren(...navs.map((n) => el('option', { value: n })));
+    $('#cal-lista-bl').replaceChildren(...datos().extractos.map((x) => el('option', { value: x.datos.bl })));
+  }
+
+  // ---------- eventos ----------
+  $('#cal-ant').addEventListener('click', () => { est.mes = new Date(est.mes.getFullYear(), est.mes.getMonth() - 1, 1); est.dia = null; pintar(); });
+  $('#cal-sig').addEventListener('click', () => { est.mes = new Date(est.mes.getFullYear(), est.mes.getMonth() + 1, 1); est.dia = null; pintar(); });
+  $('#cal-hoy').addEventListener('click', () => { const d = new Date(); est.mes = new Date(d.getFullYear(), d.getMonth(), 1); est.dia = null; pintar(); });
+  $('#cal-pedir').addEventListener('click', pedirParte);
+  $('#cal-pegar').addEventListener('click', () => { $('#cal-pegar-panel').hidden = false; $('#cal-parte-texto').focus(); });
+  $('#cal-pegar-cerrar').addEventListener('click', () => { $('#cal-pegar-panel').hidden = true; });
+  $('#cal-pedido-cerrar').addEventListener('click', () => { $('#cal-pedido-panel').hidden = true; });
+  $('#cal-aplicar').addEventListener('click', aplicarParte);
+  $('#bk-añadir').addEventListener('click', añadirBooking);
+  $('#cal-nuevo-booking').addEventListener('click', () => { $('#bk-panel').open = true; $('#bk-panel').scrollIntoView({ behavior: 'smooth' }); $('#bk-numero').focus(); });
+
+  window.OmCalendario = { pintar };
+})();

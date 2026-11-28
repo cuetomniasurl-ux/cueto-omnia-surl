@@ -187,6 +187,10 @@
     r.bultos = numero(t, 'PACKAGES|PKGS?|CARTONS|CTNS?|PALLETS|PLTS?|BULTOS|BAGS|SACOS|CAJAS|BOXES|ROLLS|DRUMS|UNITS|PCS');
     r.pesoBruto = numero(t, 'KGS?|KILOS|KILOGRAMS|LBS');
 
+    // Número de booking (no va en el extracto; sirve para enlazar bookings en seguimiento con su set).
+    const mb = t.match(/BOOKING\s*(?:NO\.?|N[ºO°]\.?|NUMBER|REF(?:ERENCE)?\.?|#)?\s*[:.]?\s*([A-Z0-9][A-Z0-9\-\/]{4,})/i);
+    r.booking = mb ? mb[1].toUpperCase() : '';
+
     // Sin etiqueta de descripción: muchas veces la mercancía va tras los bultos ("850 CARTONS HOUSEHOLD GOODS").
     if (!r.descripcion) {
       const md = t.match(/\b\d[\d.,]*\s*(?:PACKAGES|PKGS?|CARTONS|CTNS?|PALLETS|PLTS?|BULTOS|BAGS|SACOS|CAJAS|BOXES|ROLLS|DRUMS)\b\s*(?:OF\s+|DE\s+)?([A-Z][A-Z0-9 ,.&()\/-]{3,60})/i);

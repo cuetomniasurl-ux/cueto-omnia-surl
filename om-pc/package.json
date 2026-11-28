@@ -9,7 +9,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node test/bl-parser.test.js && node test/expediente.test.js && node test/comprimidos.test.js && node test/cuentas.test.js && node test/contenedores.test.js",
+    "test": "node test/bl-parser.test.js && node test/expediente.test.js && node test/comprimidos.test.js && node test/cuentas.test.js && node test/contenedores.test.js && node test/calendario.test.js",
     "dist": "electron-builder --win nsis portable"
   },
   "build": {
@@ -43,7 +43,6 @@
     "afterPack": "build/icono-exe.js"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.14.0",
     "fflate": "^0.8.3",
     "node-unrar-js": "^2.0.2",
     "pdfjs-dist": "^6.5.438"

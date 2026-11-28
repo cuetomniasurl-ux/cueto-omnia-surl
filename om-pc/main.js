@@ -1,9 +1,9 @@
 'use strict';
 // Om para PC — proceso principal de Electron.
-// Guarda todo en el PC de Beatriz (carpeta de datos de la app). Nada sale a internet
-// salvo el chat con IA, y solo si se configura una clave de Anthropic.
+// Guarda todo en el PC de Beatriz (carpeta de datos de la app). No usa ninguna API de pago:
+// el seguimiento de buques lo hace Claude (Om agente) y Beatriz pega aquí su parte.
 
-const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -17,11 +17,14 @@ const temporales = new Set();
 const ARCHIVO = () => path.join(app.getPath('userData'), 'om-datos.json');
 
 const VACIO = {
-  ajustes: { separador: '━━━━━━━━━━━━━━━━━━━━', ocultarVacios: true, claveCifrada: '', carpetaExpedientes: '', clientes: [], porcentajeImportadora: 6 },
+  ajustes: { separador: '━━━━━━━━━━━━━━━━━━━━', ocultarVacios: true, carpetaExpedientes: '', clientes: [], porcentajeImportadora: 6,
+  },
   extractos: [],
   pagos: [],
   contenedores: [],
   deudas: [],
+  viajes: [],
+  bookings: [],
   chat: [],
 };
 
@@ -41,21 +44,13 @@ function escribir(datos) {
   fs.renameSync(tmp, ARCHIVO());
 }
 
-function claveApi() {
-  const { claveCifrada } = leer().ajustes;
-  if (!claveCifrada) return '';
-  try {
-    return safeStorage.decryptString(Buffer.from(claveCifrada, 'base64'));
-  } catch {
-    return '';
-  }
-}
-
 // ---------- Datos ----------
 ipcMain.handle('datos:leer', () => {
   const d = leer();
   // La clave nunca viaja a la ventana; solo si existe o no.
-  return { ...d, ajustes: { ...d.ajustes, claveCifrada: undefined, tieneClave: !!d.ajustes.claveCifrada } };
+  // Restos de versiones anteriores (clave de IA, accesos con contraseña) no viajan a la ventana.
+  const { claveCifrada, accesos, ...ajustes } = d.ajustes;
+  return { ...d, ajustes };
 });
 
 ipcMain.handle('datos:guardar', (_e, parcial) => {
@@ -65,31 +60,16 @@ ipcMain.handle('datos:guardar', (_e, parcial) => {
   if (parcial.pagos) d.pagos = parcial.pagos;
   if (parcial.contenedores) d.contenedores = parcial.contenedores;
   if (parcial.deudas) d.deudas = parcial.deudas;
+  if (parcial.viajes) d.viajes = parcial.viajes;
+  if (parcial.bookings) d.bookings = parcial.bookings;
+  if (parcial.ultimaActualizacion) d.ultimaActualizacion = parcial.ultimaActualizacion;
   if (parcial.ajustes) {
-    const { claveCifrada, tieneClave, ...resto } = parcial.ajustes;
+    const { claveCifrada, tieneClave, accesos, ...resto } = parcial.ajustes;
     d.ajustes = { ...d.ajustes, ...resto };
   }
   escribir(d);
   return true;
 });
-
-ipcMain.handle('clave:guardar', (_e, clave) => {
-  const d = leer();
-  if (!clave) {
-    d.ajustes.claveCifrada = '';
-  } else {
-    if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows no permite cifrar la clave en este equipo.');
-    d.ajustes.claveCifrada = safeStorage.encryptString(clave.trim()).toString('base64');
-  }
-  escribir(d);
-  return !!d.ajustes.claveCifrada;
-});
-
-const FILTROS = {
-  txt: { name: 'Texto', extensions: ['txt'] },
-  csv: { name: 'Excel (CSV)', extensions: ['csv'] },
-  json: { name: 'Copia de seguridad de Om', extensions: ['json'] },
-};
 
 ipcMain.handle('archivo:guardarTexto', async (e, { nombre, texto, tipo }) => {
   const win = BrowserWindow.fromWebContents(e.sender);
@@ -235,7 +215,9 @@ ipcMain.handle('respaldo:exportar', async (e) => {
   if (r.canceled || !r.filePath) return false;
   const d = leer();
   // La clave cifrada solo sirve en este PC: no va en la copia.
-  d.ajustes = { ...d.ajustes, claveCifrada: '' };
+  // Nada de claves ni contraseñas en la copia.
+  delete d.ajustes.claveCifrada;
+  delete d.ajustes.accesos;
   fs.writeFileSync(r.filePath, JSON.stringify(d, null, 2), 'utf8');
   return true;
 });
@@ -264,6 +246,15 @@ ipcMain.handle('respaldo:importar', async (e) => {
     if (!actual || fx(x) > fx(actual)) porBL.set(k, x);
   }
   d.extractos = [...porBL.values()].sort((a, b) => (b.actualizado || b.creado || 0) - (a.actualizado || a.creado || 0));
+  // Calendario: viajes guardados y bookings en seguimiento (se suman los que no estén).
+  if (Array.isArray(entrada.viajes)) {
+    const ks = new Set((d.viajes || []).map((v) => v.key));
+    d.viajes = [...(d.viajes || []), ...entrada.viajes.filter((v) => v && v.key && !ks.has(v.key))];
+  }
+  if (Array.isArray(entrada.bookings)) {
+    const ns = new Set((d.bookings || []).map((b) => b.numero));
+    d.bookings = [...(d.bookings || []), ...entrada.bookings.filter((b) => b && b.numero && !ns.has(b.numero))];
+  }
   // Saldos iniciales y otras cuentas: se suman los que no estén ya (por id).
   if (Array.isArray(entrada.deudas)) {
     const ids = new Set((d.deudas || []).map((x) => x.id));
@@ -281,73 +272,6 @@ ipcMain.handle('respaldo:importar', async (e) => {
   }
   escribir(d);
   return { ok: true, añadidos, total: d.extractos.length };
-});
-
-// ---------- Chat con IA (opcional) ----------
-const SISTEMA = `Eres Om, el asistente personal de Beatriz Aguila Cueto (Directora de Importaciones de Onbazar, fundadora de Cueto Omnia SURL, gerente de Gyps Escambray). Trabajas dentro de su aplicación de escritorio.
-
-Estilo: español, directo y fluido, divertido y ocurrente; en temas de trabajo, ocurrente pero serio. Tu rol crítico es permanente: da el veredicto franco primero, sin adornos. Datos escuetos, listos para copiar y pegar.
-
-Importaciones: el BL manda y se cita siempre. Los extractos van por plecas: un bloque por BL, un campo por línea, con este formato exacto:
-━━━━━━━━━━━━━━━━━━━━
-BL: ...
-Naviera: ...
-(un campo por línea)
-━━━━━━━━━━━━━━━━━━━━
-Si un dato no aparece en el documento, no lo inventes: omítelo o márcalo como pendiente.
-
-Si te pasan el set completo (BL, factura comercial, packing list, certificados…), el extracto sale solo del BL. Después coteja el resto contra el BL (contenedores, bultos, peso bruto, número de BL citado, descripción) y lista cada discrepancia así: "✖ Documento: dato que trae; el BL [número] dice [dato]". Lo que cuadre, en una línea con ✔.
-
-En esta aplicación los BL se organizan por cliente, que asigna Beatriz a mano: nunca supongas el cliente a partir del consignatario.
-
-Mensajes de WhatsApp en nombre de Beatriz: empiezan "Buenos días [Nombre]" o "Buenas tardes [Nombre]", sin presentarse.
-
-Límites: en esta aplicación no tienes acceso a portales, WhatsApp, correo ni herramientas operativas. Si te piden algo operativo, dilo claro y orienta a Beatriz a pedírselo al Om agente. Usa texto plano, sin markdown pesado.`;
-
-let controlador = null;
-
-ipcMain.handle('ia:cancelar', () => {
-  if (controlador) controlador.abort();
-  return true;
-});
-
-ipcMain.handle('ia:chat', async (e, mensajes) => {
-  const clave = claveApi();
-  if (!clave) return { error: 'sin-clave' };
-  const Anthropic = require('@anthropic-ai/sdk').default;
-  const cliente = new Anthropic({ apiKey: clave });
-  controlador = new AbortController();
-  try {
-    const stream = cliente.beta.messages.stream(
-      {
-        model: 'claude-opus-5-5',
-        max_tokens: 64000,
-        thinking: { type: 'adaptive' },
-        output_config: { effort: 'medium' },
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
-        system: SISTEMA,
-        messages: mensajes.map((m) => ({ role: m.rol === 'om' ? 'assistant' : 'user', content: m.texto })),
-      },
-      { signal: controlador.signal },
-    );
-    stream.on('text', (delta) => {
-      if (!e.sender.isDestroyed()) e.sender.send('ia:delta', delta);
-    });
-    const final = await stream.finalMessage();
-    if (final.stop_reason === 'refusal') return { error: 'rechazo' };
-    const texto = final.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
-    return { texto, cortado: final.stop_reason === 'max_tokens' };
-  } catch (err) {
-    if (controlador.signal.aborted) return { error: 'cancelado' };
-    const estado = err && err.status;
-    if (estado === 401) return { error: 'La clave de Anthropic no es válida. Revísala en Ajustes.' };
-    if (estado === 429) return { error: 'Demasiadas peticiones o sin saldo en Anthropic. Espera un momento o revisa la cuenta.' };
-    if (estado >= 500) return { error: 'Anthropic está teniendo problemas ahora mismo. Inténtalo en un rato.' };
-    return { error: 'No pude conectar con la IA: ' + (err && err.message ? err.message : 'error desconocido') };
-  } finally {
-    controlador = null;
-  }
 });
 
 // ---------- Ventana ----------

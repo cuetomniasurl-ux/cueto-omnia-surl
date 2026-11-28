@@ -13,6 +13,13 @@ Aplicación de escritorio de Om para Beatriz Aguila Cueto.
 
 ## Cambios pendientes de la próxima versión
 
+- **Calendario de buques** (🚢), sin APIs de pago:
+  - Salidas (🛫) y llegadas (🛬) de los buques con carga tuya: los que vienen de los BL de los sets y los de los **bookings en seguimiento** (botón **+ Booking en seguimiento**).
+  - Reglas del seguimiento: amarillo = ETA del portal del Mariel (manda); rojo = ETA de la naviera con zarpe confirmado; verde = arribado según el portal. Sin zarpe ni ETA del portal, o con la ETA del portal vencida sin arribo, el buque queda fuera del calendario (en seguimiento). Sin carga tuya, no entra.
+  - **📋 Pedir parte a Claude** copia el pedido (buques, bookings, reglas y formato). **📥 Pegar parte** lee el parte por plecas de Claude, lo aplica y guarda el historial de cambios. Lo que no lleva carga tuya se ignora con aviso.
+  - Alerta **⚠ Bookings sin set**: el booking se enlaza solo con su BL si el BL trae el número de booking; si no, se enlaza a mano.
+  - Edición a mano de cada viaje, con historial. Mes, próximos 30 días y lista de "en seguimiento, fuera del calendario".
+- **Om ya no usa la API de Claude ni guarda contraseñas.** El chat es local y el seguimiento llega con el parte de Claude.
 - **Contenedores → Llegada del BL automática.** Al guardar un set revisado (en historial o como expediente), Om anota la fecha y hora en cada contenedor del BL y los da de alta en el control si no estaban. Con un set corregido, la fecha y hora se corrigen y queda en el registro. No se edita a mano. Nuevo tramo **BL → Patio**, y el total se cuenta desde la llegada del BL.
 
 ## Cómo se crea una versión

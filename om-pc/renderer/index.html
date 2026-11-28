@@ -16,6 +16,7 @@
     <button class="nav activo" data-vista="chat"><span class="ico">💬</span>Om</button>
     <button class="nav" data-vista="extractos"><span class="ico">📄</span>Extractos BL</button>
     <button class="nav" data-vista="historial"><span class="ico">🗂️</span>Historial</button>
+    <button class="nav" data-vista="calendario"><span class="ico">🚢</span>Calendario de buques</button>
     <button class="nav" data-vista="contenedores"><span class="ico">🚛</span>Contenedores</button>
     <button class="nav" data-vista="cuentas"><span class="ico">💵</span>Cuentas por pagar</button>
     <button class="nav" data-vista="ajustes"><span class="ico">⚙️</span>Ajustes</button>
@@ -77,6 +78,67 @@
       <button class="sec peq alerta" id="h-sin-cliente" hidden></button>
     </div>
     <div id="h-lista" class="historial"></div>
+  </section>
+
+  <!-- CALENDARIO DE BUQUES -->
+  <section class="vista" id="vista-calendario">
+    <header class="cab"><h1>Calendario de buques</h1><p>Salidas y llegadas de los buques con carga tuya (BL de los sets y bookings en seguimiento).</p>
+      <button class="sec peq" id="cal-nuevo-booking">+ Booking en seguimiento</button>
+      <button class="sec" id="cal-pedir">📋 Pedir parte a Claude</button>
+      <button class="pri" id="cal-pegar">📥 Pegar parte</button>
+    </header>
+    <p class="cal-estado" id="cal-estado"></p>
+    <div class="cal-alerta" id="cal-alerta-sinset" hidden></div>
+    <div class="panel cal-parte" id="cal-pedido-panel" hidden>
+      <div class="fila"><b>Pedido copiado.</b><span class="tenue">Pégaselo a Claude (Om agente). Cuando te dé el parte, pulsa «📥 Pegar parte».</span><span class="flex"></span><button class="sec peq" id="cal-pedido-cerrar">Cerrar</button></div>
+      <pre id="cal-pedido" class="pg-reparto"></pre>
+    </div>
+    <div class="panel cal-parte" id="cal-pegar-panel" hidden>
+      <label class="campo">Pega aquí el parte de Claude (un bloque por buque y por booking, separados por plecas)
+        <textarea id="cal-parte-texto" rows="10" placeholder="━━━━━━━━━━━━━━━━━━━━&#10;Buque: QUETZAL&#10;Viaje: CUB6129&#10;Estado portal: Arribado&#10;Fecha estado: 25/11/2026 20:30&#10;Manifiesto: 0627/2026&#10;…"></textarea>
+      </label>
+      <div class="fila"><button class="pri" id="cal-aplicar">Aplicar parte</button><button class="sec" id="cal-pegar-cerrar">Cancelar</button></div>
+    </div>
+    <div class="panel cal-resultado" id="cal-resultado" hidden></div>
+    <div class="cal-cuerpo">
+      <div class="panel">
+        <div class="cal-nav fila">
+          <button class="sec peq" id="cal-ant" aria-label="Mes anterior">‹</button>
+          <b id="cal-mes" class="cal-mes"></b>
+          <button class="sec peq" id="cal-sig" aria-label="Mes siguiente">›</button>
+          <button class="sec peq" id="cal-hoy">Hoy</button>
+          <span class="flex"></span>
+          <span class="cal-leyenda"><span class="cal-badge portal">En camino</span> ETA portal · <span class="cal-badge naviera">En camino</span> ETA naviera · <span class="cal-badge arribado">Arribado</span> portal · 🛫 salida</span>
+        </div>
+        <div class="cal-semana"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div>
+        <div class="cal-cuadricula" id="cal-cuadricula"></div>
+        <div id="cal-detalle" class="cal-detalle"></div>
+      </div>
+      <div class="cal-lado">
+        <div class="panel"><h2 class="cu-h2">Próximos 30 días</h2><div id="cal-proximos"></div></div>
+        <div class="panel"><h2 class="cu-h2">En seguimiento, fuera del calendario</h2><div id="cal-fuera"></div></div>
+      </div>
+    </div>
+    <details class="panel" id="bk-panel">
+      <summary class="cu-h2">+ Booking en seguimiento</summary>
+      <div class="pg-form bk-form">
+        <label class="campo">Número de booking<input type="text" id="bk-numero" placeholder="Ej.: CAT40287311"></label>
+        <label class="campo">Naviera<input type="text" id="bk-naviera" list="bk-lista-navieras" placeholder="Ej.: CROWLEY, SEABOARD…"></label><datalist id="bk-lista-navieras"></datalist>
+        <label class="campo">Cliente (opcional)<input type="text" id="bk-cliente" list="lista-clientes"></label>
+        <label class="campo">Producto (opcional)<input type="text" id="bk-producto"></label>
+        <label class="campo">Buque (si ya se sabe)<input type="text" id="bk-buque"></label>
+        <label class="campo">Viaje (si ya se sabe)<input type="text" id="bk-viaje"></label>
+      </div>
+      <div class="fila"><button class="pri" id="bk-añadir">Añadir al seguimiento</button></div>
+    </details>
+    <div class="panel">
+      <h2 class="cu-h2">Bookings en seguimiento</h2>
+      <div class="cu-scroll"><table id="bk-tabla" class="ct-tabla">
+        <thead><tr><th>Booking</th><th>Cliente · producto</th><th>Buque · viaje</th><th>Último estado</th><th>Fechas naviera</th><th>BL / set</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <datalist id="cal-lista-bl"></datalist>
+    </div>
   </section>
 
   <!-- CONTENEDORES -->
@@ -220,17 +282,6 @@
         <button class="sec" id="aj-exp-elegir">Elegir carpeta</button>
       </div>
 
-      <h2>Chat con IA (opcional)</h2>
-      <p class="tenue">Sin clave, Om funciona en modo local y gratis: hace extractos, saludos de WhatsApp y clasificación. Con una clave de Anthropic, el chat piensa y redacta de verdad. Se paga por uso en la cuenta de Anthropic. La clave se guarda cifrada en este PC.</p>
-      <label class="campo">Clave de API de Anthropic
-        <input id="aj-clave" type="password" placeholder="sk-ant-…" autocomplete="off">
-      </label>
-      <div class="fila">
-        <button class="pri" id="aj-clave-guardar">Guardar clave</button>
-        <button class="sec" id="aj-clave-borrar">Borrar clave</button>
-        <span id="aj-clave-estado" class="tenue"></span>
-      </div>
-
       <h2>Datos</h2>
       <p class="tenue">Todo se guarda en este PC. Haz una copia de vez en cuando y guárdala fuera (Drive, USB).</p>
       <div class="fila">
@@ -252,5 +303,7 @@
 <script src="cuentas.js"></script>
 <script src="contenedores-logica.js"></script>
 <script src="contenedores.js"></script>
+<script src="calendario-logica.js"></script>
+<script src="calendario.js"></script>
 </body>
 </html>

@@ -215,6 +215,54 @@ input.cliente.falta { background: var(--alerta-bg); border-color: #f1d3a5; }
 .cu-etq-fila { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; font-size: 12px; margin-top: 2px; }
 .enlace { border: 0; background: none; cursor: pointer; padding: 0 2px; }
 
+/* Calendario de buques */
+.cal-estado { margin: 0 0 8px; font-size: 13px; color: var(--navy); min-height: 1em; }
+.cal-alerta { background: var(--alerta-bg); border: 1px solid #f1d3a5; color: var(--alerta); border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; font-weight: 600; font-size: 13px; }
+.cal-resultado { margin-bottom: 12px; font-size: 13px; }
+.cal-resultado ul { margin: 6px 0 0; padding-left: 18px; }
+.cal-parte { margin-bottom: 12px; }
+.cal-parte textarea { font-family: var(--mono); font-size: 12px; }
+#cal-pedido { max-height: 260px; overflow: auto; }
+.cal-cuerpo { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 16px; align-items: start; margin-bottom: 16px; }
+.cal-lado { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.cal-nav { margin-bottom: 8px; }
+.cal-mes { min-width: 150px; text-align: center; text-transform: capitalize; color: var(--navy); }
+.cal-leyenda { font-size: 11px; color: var(--gris); }
+.cal-semana, .cal-cuadricula { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-semana span { text-align: center; font-size: 11px; color: var(--gris); font-weight: 700; text-transform: uppercase; padding: 4px 0; }
+.cal-dia { min-height: 74px; border: 1px solid var(--linea); border-radius: 8px; background: #fff; padding: 4px; display: flex; flex-direction: column; gap: 2px; align-items: stretch; text-align: left; font: inherit; cursor: default; overflow: hidden; }
+.cal-dia.fuera { border: 0; background: none; }
+.cal-dia.con { cursor: pointer; background: #f7f9fc; }
+.cal-dia.con:hover, .cal-dia.sel { border-color: var(--navy); }
+.cal-dia.hoy { outline: 2px solid var(--acento); }
+.cal-dia:disabled { opacity: 1; color: inherit; }
+.cal-num { font-size: 12px; font-weight: 700; color: var(--gris); }
+.cal-ev { font-size: 10px; font-weight: 700; border-radius: 4px; padding: 1px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
+.cal-ev.portal { background: #eab308; color: #241a00; }
+.cal-ev.naviera { background: #b91c1c; }
+.cal-ev.arribado { background: #166534; }
+.cal-ev.salida { background: #e2e8f0; color: var(--navy); }
+.cal-mas { font-size: 10px; color: var(--gris); }
+.cal-badge { font-size: 10px; font-weight: 800; text-transform: uppercase; border-radius: 20px; padding: 2px 8px; color: #fff; white-space: nowrap; }
+.cal-badge.portal { background: #eab308; color: #241a00; }
+.cal-badge.naviera { background: #b91c1c; }
+.cal-badge.arribado { background: #166534; }
+.cal-badge.fuera { background: #e7e5e4; color: #44403c; }
+.cal-detalle { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.cal-detalle h3 { margin: 0; font-size: 14px; color: var(--navy); text-transform: capitalize; }
+.cal-viaje { border: 1px solid var(--linea); border-radius: 8px; padding: 8px 10px; font-size: 13px; background: #fff; margin-bottom: 8px; }
+.cal-viaje-cab { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 2px; }
+.cal-motivo { font-size: 12px; color: var(--gris); font-style: italic; }
+.cal-carga { font-size: 12px; margin-top: 3px; }
+.cal-editor { margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 10px; align-items: end; }
+.cal-editor details { grid-column: 1 / -1; font-size: 12px; }
+.cal-prox { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 5px 0; border-bottom: 1px solid var(--linea); }
+.cal-prox-dias { font-weight: 700; color: var(--navy); min-width: 56px; }
+.bk-form { grid-template-columns: repeat(3, 1fr); }
+#bk-panel { margin-bottom: 16px; }
+#bk-panel summary { cursor: pointer; }
+@media (max-width: 1100px) { .cal-cuerpo { grid-template-columns: 1fr; } .bk-form { grid-template-columns: 1fr 1fr; } }
+
 /* Historial */
 .filtros { margin-bottom: 14px; }
 .filtros input { flex: 2; min-width: 240px; }

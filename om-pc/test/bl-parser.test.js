@@ -172,3 +172,7 @@ const f2 = fac('TOTAL CIF USD 1,000.50');
 assert.strictEqual(BL.cifDeFacturas([f1, f2]).valor, 42250.5);
 assert.match(BL.cifDeFacturas([]).aviso, /No hay factura/);
 console.log('OK: CIF y comisión');
+assert.strictEqual(BL.analizar('B/L No: MEDUQ8812345\nBOOKING NO: CAT40279795\nSHIPPER: X').booking, 'CAT40279795');
+assert.strictEqual(BL.analizar(cols).booking, '99887766');
+assert.ok(!BL.formatear(BL.analizar('B/L No: MEDUQ8812345\nBOOKING NO: CAT40279795')).includes('CAT40279795'));
+console.log('OK: booking del BL');

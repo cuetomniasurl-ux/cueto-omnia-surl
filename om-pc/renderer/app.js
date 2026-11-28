@@ -69,20 +69,18 @@
     if (vista === 'ajustes') pintarClientes();
     if (vista === 'cuentas' && window.OmCuentas) window.OmCuentas.pintar();
     if (vista === 'contenedores' && window.OmContenedores) window.OmContenedores.pintar();
+    if (vista === 'calendario' && window.OmCalendario) window.OmCalendario.pintar();
     if (vista === 'chat') $('#chat-texto').focus();
   }
   document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', () => irA(b.dataset.vista)));
 
   function pintarModo() {
-    const ia = estado.datos.ajustes.tieneClave;
     const m = $('#modo');
     m.replaceChildren(
-      el('b', { text: ia ? '● IA activa' : '● Modo local' }),
-      document.createTextNode(ia ? 'El chat usa Claude (Anthropic).' : 'Gratis y sin internet. Activa la IA en Ajustes.'),
+      el('b', { text: '● Om local' }),
+      document.createTextNode('Todo en este PC, sin APIs de pago. El seguimiento de buques llega con el parte de Claude.'),
     );
-    $('#chat-sub').textContent = ia
-      ? 'Con IA. Pregunta, pega un BL o pide un mensaje.'
-      : 'Modo local: adjunta el set con 📎 (o arrástralo), pega un BL, o escribe "ayuda".';
+    $('#chat-sub').textContent = 'Adjunta el set con 📎 (o arrástralo), pega un BL, o escribe "ayuda".';
   }
 
   // ---------- extractos ----------
@@ -618,7 +616,7 @@
     '• También puedes pegar el texto del BL o del set.',
     '• "whatsapp a Pedro: el contenedor llega el lunes" → mensaje listo con el saludo correcto.',
     '',
-    'Para conversar de verdad, redactar o analizar, activa la IA en Ajustes.',
+    'Seguimiento de buques: en el Calendario, «Pedir parte a Claude» y luego «Pegar parte».',
     'Portales, correo o enviar WhatsApp no los hago yo: eso es del Om agente.',
   ].join('\n');
 
@@ -666,30 +664,7 @@
       return { texto: 'Eso es operativo y desde aquí no llego: ni portales, ni correo, ni WhatsApp. Pídeselo al Om agente.' };
     }
     if (/^(hola|buen[oa]s)/i.test(t)) return { texto: saludo('Beatriz') + '. ¿Qué BL tenemos hoy?' };
-    return { texto: 'En modo local no entiendo texto libre; no voy a fingir que sí. Pega un BL, pide "whatsapp a [Nombre]: texto" o escribe "ayuda". Para conversar, activa la IA en Ajustes.' };
-  }
-
-  async function respuestaIA() {
-    const burbuja = pintarMensaje({ rol: 'om', texto: '' });
-    burbuja.classList.add('escribiendo');
-    burbuja.textContent = 'Om está pensando…';
-    let acumulado = '';
-    const quitar = window.om.alRecibirTexto((d) => {
-      if (!acumulado) burbuja.classList.remove('escribiendo');
-      acumulado += d;
-      burbuja.textContent = acumulado;
-      burbuja.scrollIntoView({ block: 'end' });
-    });
-    const historial = estado.datos.chat.slice(-30);
-    while (historial.length && historial[0].rol !== 'yo') historial.shift();
-    const r = await window.om.chat(historial);
-    quitar();
-    burbuja.remove();
-    if (r.error === 'cancelado') return;
-    if (r.error === 'sin-clave') { añadir({ rol: 'om', texto: 'No hay clave de IA guardada. Ponla en Ajustes o sigue en modo local.' }); return; }
-    if (r.error === 'rechazo') { añadir({ rol: 'om', texto: 'La IA no quiso responder a eso. Reformúlalo.' }); return; }
-    if (r.error) { añadir({ rol: 'om', texto: r.error }); return; }
-    añadir({ rol: 'om', texto: r.texto + (r.cortado ? '\n\n[Respuesta cortada por largo]' : '') });
+    return { texto: 'En modo local no entiendo texto libre; no voy a fingir que sí. Pega un BL, adjunta un set, pide "whatsapp a [Nombre]: texto" o escribe "ayuda".' };
   }
 
   async function enviar() {
@@ -701,9 +676,8 @@
     estado.ocupado = true;
     $('#chat-enviar').disabled = true;
     try {
-      if (estado.datos.ajustes.tieneClave) {
-        await respuestaIA();
-      } else {
+      // La API de Claude solo se usa con el botón «Actualizar» del Calendario: el chat es siempre local.
+      {
         const r = respuestaLocal(texto);
         añadir({ rol: 'om', texto: r.texto, copiable: r.copiable, ts: Date.now() }, r.extras);
       }
@@ -755,7 +729,6 @@
   });
   $('#chat-limpiar').addEventListener('click', () => {
     if (estado.datos.chat.length && !confirm('¿Empezar una conversación nueva? Se borra la actual.')) return;
-    window.om.cancelarChat();
     estado.datos.chat = [];
     guardar({ chat: [] });
     pintarChat();
@@ -766,10 +739,8 @@
     const a = estado.datos.ajustes;
     $('#aj-separador').value = a.separador;
     $('#aj-vacios').checked = !!a.ocultarVacios;
-    $('#aj-clave').value = '';
     $('#aj-exp-ruta').textContent = a.carpetaExpedientes || 'Sin elegir';
     $('#aj-pct').value = String(porcentaje()).replace('.', ',');
-    $('#aj-clave-estado').textContent = a.tieneClave ? 'Hay una clave guardada.' : 'Sin clave: modo local.';
   }
   $('#aj-pct').addEventListener('change', (e) => {
     const v = window.OmBL.aNumero(e.target.value);
@@ -788,22 +759,6 @@
     estado.datos.ajustes.ocultarVacios = e.target.checked;
     guardar({ ajustes: { ocultarVacios: e.target.checked } });
     pintarExtractos();
-  });
-  $('#aj-clave-guardar').addEventListener('click', async () => {
-    const v = $('#aj-clave').value.trim();
-    if (!/^sk-ant-/.test(v)) { aviso('Eso no parece una clave de Anthropic'); return; }
-    try {
-      estado.datos.ajustes.tieneClave = await window.om.guardarClave(v);
-      aviso('Clave guardada. IA activa.');
-    } catch (err) {
-      aviso(err.message);
-    }
-    pintarAjustes(); pintarModo();
-  });
-  $('#aj-clave-borrar').addEventListener('click', async () => {
-    estado.datos.ajustes.tieneClave = await window.om.guardarClave('');
-    aviso('Clave borrada. Modo local.');
-    pintarAjustes(); pintarModo();
   });
   $('#aj-carpeta').addEventListener('click', () => window.om.abrirCarpetaDatos());
 
@@ -884,6 +839,8 @@
     estado.datos = await window.om.leer();
     estado.datos.pagos = estado.datos.pagos || [];
     estado.datos.contenedores = estado.datos.contenedores || [];
+    estado.datos.viajes = estado.datos.viajes || [];
+    estado.datos.bookings = estado.datos.bookings || [];
     pintarListaClientes();
     pintarModo();
     pintarAjustes();
