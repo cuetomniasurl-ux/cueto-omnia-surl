@@ -22,6 +22,16 @@
     return x ? x.datos.bl : '';
   }
 
+  // Nombre de una entrada del seguimiento: su booking o, si no tiene, su BL.
+  const nombreSeg = (b) => (b.numero ? 'Booking ' + b.numero : 'BL ' + b.bl);
+  // ¿Tiene ya el set revisado en Om (un BL guardado)?
+  function tieneSet(b) {
+    const bl = blDeBooking(b);
+    return !!bl && datos().extractos.some((e) => String(e.datos.bl || '').toUpperCase() === bl.toUpperCase());
+  }
+  // Entrada del seguimiento a la que va un bloque del parte: por booking o, si no trae, por BL.
+  const entradaDe = (e) => bookings().find((x) => (e.numero && x.numero === e.numero) || (!e.numero && e.bl && String(x.bl || '').toUpperCase() === e.bl));
+
   // Buque/viaje del booking: el que dio la naviera o, si no, el de su BL enlazado.
   function buqueDeBooking(b) {
     if (b.buque) return { buque: b.buque, viaje: b.viaje };
@@ -39,7 +49,8 @@
   // ---------- calendario mensual ----------
   function pintarMes(lista) {
     const m = est.mes;
-    $('#cal-mes').textContent = m.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+    const mes = m.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+    $('#cal-mes').textContent = mes.charAt(0).toUpperCase() + mes.slice(1);
     const eventos = {};
     const add = (dia, ev) => { (eventos[dia] = eventos[dia] || []).push(ev); };
     for (const v of lista) {
@@ -68,7 +79,7 @@
     // Detalle del día elegido.
     const det = $('#cal-detalle');
     if (!est.dia || !eventos[est.dia]) { det.replaceChildren(); return; }
-    det.replaceChildren(el('h3', { text: new Date(est.dia + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }) }),
+    det.replaceChildren(el('h3', { text: ((t) => t.charAt(0).toUpperCase() + t.slice(1))(new Date(est.dia + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })) }),
       ...eventos[est.dia].map((e) => tarjetaViaje(e.v, e.que)));
   }
 
@@ -82,7 +93,7 @@
     const c = v.cls;
     const carga = [
       ...(v.bls || []).map((b) => 'BL ' + b.bl + (b.cliente ? ' · ' + b.cliente : '') + (b.contenedores.length ? ' · ' + b.contenedores.length + ' cont.' : '')),
-      ...(v.bookings || []).map((b) => 'Booking ' + b.numero + (b.cliente ? ' · ' + b.cliente : '') + (b.producto ? ' · ' + b.producto : '')),
+      ...(v.bookings || []).map((b) => (b.numero ? 'Booking ' + b.numero : 'BL ' + b.bl + ' (sin set)') + (b.cliente ? ' · ' + b.cliente : '') + (b.producto ? ' · ' + b.producto : '')),
     ];
     return el('div', { class: 'cal-viaje' }, [
       el('div', { class: 'cal-viaje-cab' }, [
@@ -159,25 +170,31 @@
 
   // ---------- bookings en seguimiento ----------
   function pintarBookings() {
-    const sinSet = bookings().filter((b) => !blDeBooking(b));
+    const sinSet = bookings().filter((b) => !tieneSet(b));
     const alerta = $('#cal-alerta-sinset');
     alerta.hidden = !sinSet.length;
-    alerta.textContent = '⚠ Bookings sin set (' + sinSet.length + '): ' + sinSet.map((b) => b.numero + (b.cliente ? ' · ' + b.cliente : '')).join(', ');
+    alerta.textContent = '⚠ Sin set (' + sinSet.length + '): ' + sinSet.map((b) => nombreSeg(b) + (b.cliente ? ' · ' + b.cliente : '')).join(', ');
     const cuerpo = $('#bk-tabla tbody');
-    if (!bookings().length) { cuerpo.replaceChildren(el('tr', {}, [el('td', { colspan: '7', class: 'vacio', text: 'Sin bookings en seguimiento. Añádelos con «+ Booking en seguimiento».' })])); return; }
+    if (!bookings().length) { cuerpo.replaceChildren(el('tr', {}, [el('td', { colspan: '7', class: 'vacio', text: 'Nada en seguimiento. Añade bookings o BL con «+ Booking o BL en seguimiento».' })])); return; }
     cuerpo.replaceChildren(...bookings().map((b) => {
       const bl = blDeBooking(b);
       const inpBl = el('input', { type: 'text', value: b.bl || '', placeholder: bl ? bl + ' (automático)' : 'Enlazar BL…', class: 'cu-cif', list: 'cal-lista-bl' });
-      inpBl.addEventListener('change', () => { b.bl = inpBl.value.trim().toUpperCase(); A.guardar({ bookings: bookings() }); pintar(); });
+      inpBl.addEventListener('change', () => {
+        const nuevo = inpBl.value.trim().toUpperCase();
+        if (!nuevo && !b.numero) { A.aviso('Sin booking, el BL no se puede quitar: quita la fila con ✕'); inpBl.value = b.bl; return; }
+        const otro = nuevo && bookings().find((x) => x !== b && String(x.bl || '').toUpperCase() === nuevo);
+        if (otro) { A.aviso('El BL ' + nuevo + ' ya está en seguimiento (' + nombreSeg(otro) + ')'); inpBl.value = b.bl || ''; return; }
+        b.bl = nuevo; A.guardar({ bookings: bookings() }); pintar();
+      });
       return el('tr', {}, [
-        el('td', {}, [el('b', { text: b.numero }), el('div', { class: 'tenue', text: b.naviera || '' })]),
+        el('td', {}, [el('b', { text: b.numero || 'BL ' + b.bl }), el('div', { class: 'tenue', text: [b.numero ? '' : 'sin booking', b.naviera].filter(Boolean).join(' · ') })]),
         el('td', { text: [b.cliente, b.producto].filter(Boolean).join(' · ') || '—' }),
         (() => { const bv = buqueDeBooking(b); return el('td', { text: bv.buque ? bv.buque + (bv.viaje ? ' · ' + bv.viaje : '') + (bv.delBL ? ' (del BL)' : '') : 'Sin buque asignado' }); })(),
         el('td', { text: b.estado || '—', title: b.nota || '' }),
         el('td', { text: [b.etd && 'ETD ' + fh(b.etd), b.etaNaviera && 'ETA ' + fh(b.etaNaviera)].filter(Boolean).join(' · ') || '—' }),
-        el('td', {}, [inpBl, bl ? null : el('div', { class: 'cu-estado parcial', text: 'Sin set' })]),
+        el('td', {}, [inpBl, tieneSet(b) ? null : el('div', { class: 'cu-estado parcial', text: 'Sin set' })]),
         el('td', {}, [el('button', { class: 'sec peq icono', text: '✕', title: 'Quitar del seguimiento', onclick: () => {
-          if (!confirm('¿Quitar el booking ' + b.numero + ' del seguimiento?')) return;
+          if (!confirm('¿Quitar ' + nombreSeg(b) + ' del seguimiento?')) return;
           datos().bookings = bookings().filter((x) => x !== b);
           A.guardar({ bookings: datos().bookings }); pintar();
         } })]),
@@ -186,19 +203,22 @@
   }
 
   function añadirBooking() {
-    const numero = $('#bk-numero').value.trim().toUpperCase();
-    if (!numero) { A.aviso('Escribe el número de booking'); return; }
-    if (bookings().some((b) => b.numero === numero)) { A.aviso('Ese booking ya está en seguimiento'); return; }
+    const numero = $('#bk-numero').value.trim().toUpperCase().replace(/\s+/g, '');
+    const bl = $('#bk-bl').value.trim().toUpperCase().replace(/\s+/g, '');
+    if (!numero && !bl) { A.aviso('Escribe el booking o el BL'); return; }
+    // Solo se comprueba que no esté repetido.
+    if (numero && bookings().some((b) => b.numero === numero)) { A.aviso('El booking ' + numero + ' ya está en seguimiento'); return; }
+    if (bl && bookings().some((b) => String(b.bl || '').toUpperCase() === bl)) { A.aviso('El BL ' + bl + ' ya está en seguimiento'); return; }
     bookings().push({
-      numero, naviera: $('#bk-naviera').value.trim().toUpperCase(),
+      numero, bl, naviera: $('#bk-naviera').value.trim().toUpperCase(),
       cliente: $('#bk-cliente').value.trim(), producto: $('#bk-producto').value.trim(),
       buque: $('#bk-buque').value.trim().toUpperCase(), viaje: $('#bk-viaje').value.trim().toUpperCase(),
       creado: Date.now(), cambios: [],
     });
     A.guardar({ bookings: bookings() });
-    ['#bk-numero', '#bk-cliente', '#bk-producto', '#bk-buque', '#bk-viaje', '#bk-naviera'].forEach((s) => { $(s).value = ''; });
+    ['#bk-numero', '#bk-bl', '#bk-cliente', '#bk-producto', '#bk-buque', '#bk-viaje', '#bk-naviera'].forEach((s) => { $(s).value = ''; });
     $('#bk-panel').open = false;
-    A.aviso('Booking ' + numero + ' en seguimiento');
+    A.aviso((numero ? 'Booking ' + numero : 'BL ' + bl) + ' en seguimiento');
     pintar();
   }
 
@@ -280,18 +300,22 @@
     // Bookings: solo los que están en seguimiento.
     const cambiosBk = [];
     for (const e of p.bookings) {
-      const b = bookings().find((x) => x.numero === e.numero);
-      if (!b) { avisos.push('Booking ' + e.numero + ': no está en seguimiento, se ignora.'); continue; }
+      const b = entradaDe(e);
+      if (!b) {
+        // Un BL con set guardado ya se sigue por su buque: no hace falta avisar.
+        if (!e.numero && datos().extractos.some((x) => String(x.datos.bl || '').toUpperCase() === e.bl)) continue;
+        avisos.push((e.numero ? 'Booking ' + e.numero : 'BL ' + e.bl) + ': no está en seguimiento, se ignora.'); continue;
+      }
       for (const k of ['buque', 'viaje', 'estado', 'etd', 'zarpeConfirmado', 'fechaZarpe', 'etaNaviera']) {
         if (e[k] === null || e[k] === undefined || b[k] === e[k]) continue;
         (b.cambios = b.cambios || []).push({ cuando, campo: k, antes: b[k] == null ? '' : b[k], despues: e[k], fuente: (e.fuentes || []).join(', ') });
-        cambiosBk.push({ key: 'Booking ' + b.numero, nombre: k, antes: b[k], despues: e[k] });
+        cambiosBk.push({ key: nombreSeg(b), nombre: k, antes: b[k], despues: e[k] });
         b[k] = e[k];
       }
       if (e.nota) b.nota = e.nota;
     }
     // Fechas de naviera de los bookings con buque: pasan a su viaje.
-    const deBookings = p.bookings.filter((e) => e.buque && bookings().some((b) => b.numero === e.numero))
+    const deBookings = p.bookings.filter((e) => e.buque && !e.soloBL && entradaDe(e))
       .map((e) => ({ key: K.claveViaje(e.buque, e.viaje), etd: e.etd, zarpeConfirmado: e.zarpeConfirmado, fechaZarpe: e.fechaZarpe, etaNaviera: e.etaNaviera, fuentes: e.fuentes }));
     const ap = K.aplicar(guardados(), [...viajesOk, ...deBookings], cuando);
     const lista = todos();

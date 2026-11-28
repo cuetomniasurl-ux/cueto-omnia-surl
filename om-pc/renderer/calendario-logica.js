@@ -43,7 +43,7 @@
       let v = out.find((x) => x.key === key);
       if (!v) { v = { key, buque: norm(b.buque), viaje: norm(b.viaje), naviera: b.naviera || '', puertoCarga: '', puertoDescarga: '', bls: [], bookings: [] }; out.push(v); }
       if (!v.naviera && b.naviera) v.naviera = b.naviera;
-      v.bookings.push({ numero: b.numero, cliente: String(b.cliente || '').trim(), producto: b.producto || '' });
+      v.bookings.push({ numero: b.numero || '', bl: b.bl || '', cliente: String(b.cliente || '').trim(), producto: b.producto || '' });
     }
     return out;
   }
@@ -124,7 +124,7 @@
   // Beatriz pide el seguimiento a Claude y pega aquí su parte por plecas.
   const SIN_DATO = /^(—|-+|n\/?a|no consta|sin dato|sin datos|pendiente|desconocid[oa]|null|ninguno|no hay|sin manifiesto)\.?$/i;
   const ETIQUETAS_PARTE = [
-    ['buque', /^buque$/i], ['viaje', /^viaje$/i], ['booking', /^booking$/i],
+    ['buque', /^buque$/i], ['viaje', /^viaje$/i], ['booking', /^booking$/i], ['bl', /^(?:bl|b\/l|n[úu]mero de bl)$/i],
     ['estadoPortal', /^estado(?: en el)?(?: del)? portal$/i], ['fechaEstado', /^fecha(?: del)? estado$/i], ['manifiesto', /^manifiesto$/i],
     ['etd', /^etd$|^salida estimada$/i], ['fechaZarpe', /^zarpe$|^zarpe real$|^fecha (?:de )?zarpe$/i],
     ['etaNaviera', /^eta(?: de la)? naviera$/i], ['estado', /^(?:último )?(?:evento|estado)(?: del booking)?$/i],
@@ -165,6 +165,10 @@
       if (b.booking) {
         bookings.push({ numero: String(b.booking).toUpperCase(), buque: b.buque ? norm(b.buque) : null, viaje: b.viaje ? norm(b.viaje).replace(/^V\.?\s*/, '') : null, estado: b.estado || null, ...comun });
       }
+      // Entrada del seguimiento que solo tiene BL (sin booking): se busca por el BL.
+      if (b.bl && !b.booking) {
+        bookings.push({ numero: '', bl: String(b.bl).toUpperCase().replace(/\s+/g, ''), soloBL: true, buque: b.buque ? norm(b.buque) : null, viaje: b.viaje ? norm(b.viaje).replace(/^V\.?\s*/, '') : null, estado: b.estado || null, ...comun });
+      }
       if (b.buque && !b.booking) {
         viajes.push({ key: claveViaje(b.buque, b.viaje), buque: norm(b.buque), viaje: norm(b.viaje), estadoPortal: estado, manifiesto: b.manifiesto || null,
           etaPortal: arribado ? null : fechaEstado, fechaArribo: arribado ? fechaEstado : null, origenEstado: 'portal', ...comun });
@@ -189,7 +193,7 @@
     const pleca = '━━━━━━━━━━━━━━━━━━━━';
     const lv = viajes.map((v) => '- ' + v.buque + (v.viaje ? ' / ' + v.viaje : '') + (v.naviera ? ' (' + v.naviera + ')' : '') +
       ((v.bls || []).length ? ' · BL ' + v.bls.map((b) => b.bl).join(', ') : ''));
-    const lb = bookings.map((b) => '- Booking ' + b.numero + (b.naviera ? ' (' + b.naviera + ')' : '') + (b.buque ? ' · asignado a ' + b.buque + (b.viaje ? ' / ' + b.viaje : '') : ' · sin buque conocido'));
+    const lb = bookings.map((b) => (b.numero ? '- Booking ' + b.numero + (b.bl ? ' · BL ' + b.bl : '') : '- BL ' + b.bl + ' (sin booking)') + (b.naviera ? ' (' + b.naviera + ')' : '') + (b.buque ? ' · asignado a ' + b.buque + (b.viaje ? ' / ' + b.viaje : '') : ' · sin buque conocido'));
     return [
       'Claude, necesito el parte de buques para la app Om (' + ahora + ').',
       '',
@@ -229,6 +233,7 @@
       'ETA naviera: dd/mm/aaaa hh:mm',
       'Fuente: naviera',
       pleca,
+      '(Para lo que solo tiene BL y no booking, el mismo bloque empezando por «BL: NÚMERO» en vez de «Booking:».)',
     ].join('\n');
   }
 

@@ -93,8 +93,10 @@
     // Bookings
     for (const b of paquete.bookings || []) {
       const numero = up(b.numero);
-      if (!numero) continue;
-      const x = d.bookings.find((y) => up(y.numero) === numero);
+      const blSolo = up(b.bl);
+      if (!numero && !blSolo) continue;
+      // Sin booking: la entrada se identifica por su BL (solo se evita repetirla).
+      const x = d.bookings.find((y) => (numero ? up(y.numero) === numero : !y.numero && up(y.bl) === blSolo));
       const campos = { naviera: up(b.naviera), cliente: txt(b.cliente), producto: txt(b.producto), buque: up(b.buque), viaje: up(b.viaje), bl: up(b.bl), estado: txt(b.estado) };
       if (!x) { d.bookings.push({ numero, ...campos, creado: ya, cambios: [], importado: true }); r.bookings.nuevos++; continue; }
       let cambio = false;
@@ -319,9 +321,9 @@
       ].filter((l) => !/:\s*$/.test(l)).join('\n'));
     }
     for (const b of p.bookings || []) {
-      if (!val(b, 'numero') || !(val(b, 'buque') || conFechas(b))) continue;
+      if (!(val(b, 'numero') || val(b, 'bl')) || !(val(b, 'buque') || conFechas(b))) continue;
       bloques.push([
-        'Booking: ' + val(b, 'numero'), 'Buque: ' + val(b, 'buque'), 'Viaje: ' + val(b, 'viaje'),
+        val(b, 'numero') ? 'Booking: ' + val(b, 'numero') : 'BL: ' + val(b, 'bl'), 'Buque: ' + val(b, 'buque'), 'Viaje: ' + val(b, 'viaje'),
         'Último evento: ' + val(b, 'ultimoEvento', 'estado'), 'ETD: ' + val(b, 'etd'), 'Zarpe: ' + val(b, 'zarpe', 'fechaZarpe'),
         'ETA naviera: ' + val(b, 'etaNaviera', 'eta_naviera', 'eta'), 'Fuente: ' + val(b, 'fuente', 'fuentes'),
       ].filter((l) => !/:\s*$/.test(l)).join('\n'));

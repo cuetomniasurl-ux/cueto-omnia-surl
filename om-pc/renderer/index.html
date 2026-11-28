@@ -83,7 +83,7 @@
   <!-- CALENDARIO DE BUQUES -->
   <section class="vista" id="vista-calendario">
     <header class="cab"><h1>Calendario de buques</h1><p>Salidas y llegadas de los buques con carga tuya (BL de los sets y bookings en seguimiento).</p>
-      <button class="sec peq" id="cal-nuevo-booking">+ Booking en seguimiento</button>
+      <button class="sec peq" id="cal-nuevo-booking">+ Booking o BL</button>
       <button class="sec peq" id="cal-pedir">📋 Pedir parte a Claude</button>
       <button class="sec peq" id="cal-pegar">📥 Pegar parte</button>
       <button class="pri" id="cal-actualizar">⟳ Actualizar</button>
@@ -122,9 +122,11 @@
       </div>
     </div>
     <details class="panel" id="bk-panel">
-      <summary class="cu-h2">+ Booking en seguimiento</summary>
+      <summary class="cu-h2">+ Booking o BL en seguimiento</summary>
+      <p class="tenue">Pon el booking, el BL o los dos. Si solo tienes BL (sin booking), basta con el BL.</p>
       <div class="pg-form bk-form">
         <label class="campo">Número de booking<input type="text" id="bk-numero" placeholder="Ej.: CAT40287311"></label>
+        <label class="campo">Número de BL<input type="text" id="bk-bl" list="cal-lista-bl" placeholder="Ej.: SMLU9315687A"></label>
         <label class="campo">Naviera<input type="text" id="bk-naviera" list="bk-lista-navieras" placeholder="Ej.: CROWLEY, SEABOARD…"></label><datalist id="bk-lista-navieras"></datalist>
         <label class="campo">Cliente (opcional)<input type="text" id="bk-cliente" list="lista-clientes"></label>
         <label class="campo">Producto (opcional)<input type="text" id="bk-producto"></label>
@@ -134,9 +136,9 @@
       <div class="fila"><button class="pri" id="bk-añadir">Añadir al seguimiento</button></div>
     </details>
     <div class="panel">
-      <h2 class="cu-h2">Bookings en seguimiento</h2>
+      <h2 class="cu-h2">Bookings y BL en seguimiento</h2>
       <div class="cu-scroll"><table id="bk-tabla" class="ct-tabla">
-        <thead><tr><th>Booking</th><th>Cliente · producto</th><th>Buque · viaje</th><th>Último estado</th><th>Fechas naviera</th><th>BL / set</th><th></th></tr></thead>
+        <thead><tr><th>Booking / BL</th><th>Cliente · producto</th><th>Buque · viaje</th><th>Último estado</th><th>Fechas naviera</th><th>BL / set</th><th></th></tr></thead>
         <tbody></tbody>
       </table></div>
       <datalist id="cal-lista-bl"></datalist>
