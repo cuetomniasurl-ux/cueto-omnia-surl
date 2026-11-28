@@ -11,6 +11,17 @@ Aplicación de escritorio de Om para Beatriz Aguila Cueto.
 | **Historial** | Extractos guardados en el PC, clasificados por línea de negocio, con buscador. Exporta todo a Excel (CSV). |
 | **Ajustes** | Pleca, ocultar campos vacíos, clave de IA (cifrada con Windows), copia de seguridad y recuperación. |
 
+## Novedades 1.8: control de contenedores
+
+- Nueva sección **Contenedores**. Escribes o eliges un BL y Om lo **desglosa en sus contenedores**: los toma del extracto guardado o de los que escribas, si el BL no está en el historial.
+- Por contenedor, fecha y hora de **llegada a patio → liberación → extracción → devolución**. El botón ⏱ pone la hora de ahora.
+- **Tiempos entre pasos** en días y horas, y el total de patio a devolución. Si falta un paso, muestra lo que **lleva** esperando (por ejemplo, "Extr.→Dev.: lleva 5 d 6 h") y se actualiza cada minuto.
+- **Registro de cambios** por contenedor (🕘): qué fecha se puso o corrigió, y cuándo.
+- Estado por contenedor (Sin datos, En patio, Liberado, Extraído o Devuelto), con resumen, filtros por estado y cliente, y búsqueda.
+- Avisa si un paso tiene fecha anterior al previo o si falta un paso intermedio.
+- La exportación a Excel trae las fechas y los tiempos de cada tramo en horas y en días.
+- Las fechas siempre en formato español (dd/mm/aaaa).
+
 ## Novedades 1.7: cuentas por pagar a la importadora
 
 - **Valor CIF por BL.** Sale de la factura del set cuando es CIF (o CIP). Si la factura es FOB o CFR, Om no inventa el CIF: lo deja vacío y avisa. Se puede poner o corregir en Extractos o en Cuentas por pagar.

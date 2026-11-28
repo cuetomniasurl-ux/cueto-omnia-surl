@@ -20,6 +20,7 @@ const VACIO = {
   ajustes: { separador: '━━━━━━━━━━━━━━━━━━━━', ocultarVacios: true, claveCifrada: '', carpetaExpedientes: '', clientes: [], porcentajeImportadora: 6 },
   extractos: [],
   pagos: [],
+  contenedores: [],
   chat: [],
 };
 
@@ -61,6 +62,7 @@ ipcMain.handle('datos:guardar', (_e, parcial) => {
   if (parcial.extractos) d.extractos = parcial.extractos;
   if (parcial.chat) d.chat = parcial.chat.slice(-200);
   if (parcial.pagos) d.pagos = parcial.pagos;
+  if (parcial.contenedores) d.contenedores = parcial.contenedores;
   if (parcial.ajustes) {
     const { claveCifrada, tieneClave, ...resto } = parcial.ajustes;
     d.ajustes = { ...d.ajustes, ...resto };
@@ -260,6 +262,11 @@ ipcMain.handle('respaldo:importar', async (e) => {
     if (!actual || fx(x) > fx(actual)) porBL.set(k, x);
   }
   d.extractos = [...porBL.values()].sort((a, b) => (b.actualizado || b.creado || 0) - (a.actualizado || a.creado || 0));
+  // Contenedores: se suman los que no estén ya (por id).
+  if (Array.isArray(entrada.contenedores)) {
+    const ids = new Set((d.contenedores || []).map((c) => c.id));
+    d.contenedores = [...(d.contenedores || []), ...entrada.contenedores.filter((c) => c && c.id && !ids.has(c.id))];
+  }
   // Pagos: se suman los que no estén ya (por id).
   if (Array.isArray(entrada.pagos)) {
     const ids = new Set((d.pagos || []).map((p) => p.id));
@@ -363,6 +370,8 @@ function crearVentana() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 }
 
+// Fechas, horas y números siempre en español (dd/mm/aaaa), sea cual sea el idioma de Windows.
+app.commandLine.appendSwitch('lang', 'es-ES');
 app.setAppUserModelId('com.cuetoomnia.om');
 if (!app.requestSingleInstanceLock()) {
   app.quit();

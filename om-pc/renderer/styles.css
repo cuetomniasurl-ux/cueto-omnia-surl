@@ -162,6 +162,46 @@ input.cliente.falta { background: var(--alerta-bg); border-color: #f1d3a5; }
 .cu-estado.sin-cif { background: #eef0f3; color: var(--gris); }
 @media (max-width: 1100px) { .cu-cuerpo { grid-template-columns: 1fr; } }
 
+/* Contenedores */
+.ct-añadir { margin-bottom: 12px; }
+.ct-añadir .fila { align-items: flex-end; }
+.ct-añadir .ct-codigos { flex: 2; }
+.ct-filtros { align-items: center; }
+.ct-filtros input { flex: 0 1 240px; min-width: 180px; }
+.ct-filtros select { flex: 0 1 200px; }
+.ct-resumen { display: flex; gap: 6px; flex-wrap: wrap; }
+.ct-chip { border: 1px solid var(--linea); background: #fff; border-radius: 20px; padding: 4px 12px; font-size: 12px; cursor: pointer; font-weight: 600; }
+.ct-chip.activo { outline: 2px solid var(--navy); }
+.ct-lista { display: flex; flex-direction: column; gap: 14px; }
+.ct-bl { background: #fff; border: 1px solid var(--linea); border-radius: 10px; overflow: hidden; }
+.ct-bl-cab { display: flex; gap: 10px; align-items: center; padding: 10px 14px; background: #f7f9fc; border-bottom: 1px solid var(--linea); }
+.ct-bl-cab b { color: var(--navy); }
+.ct-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ct-tabla th { text-align: left; font-size: 12px; color: var(--gris); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--linea); white-space: nowrap; }
+.ct-tabla td { padding: 6px 8px; border-bottom: 1px solid var(--linea); vertical-align: top; }
+.ct-paso { white-space: nowrap; }
+.ct-paso input { width: 158px; padding: 3px 4px; font-size: 12px; }
+.ct-paso:not(.hecho) input { background: #fafbfc; color: var(--gris); }
+.ct-ahora { border: 0; background: none; cursor: pointer; font-size: 15px; padding: 2px 4px; }
+.ct-tiempos { font-size: 12px; min-width: 150px; white-space: nowrap; }
+.ct-tiempos span { color: var(--gris); }
+.ct-tiempos .en-curso b { color: var(--alerta); }
+.ct-tiempos .mal, .ct-tiempos .mal b { color: #9b1c1c; }
+.ct-total { margin-top: 2px; padding-top: 2px; border-top: 1px dashed var(--linea); }
+.ct-acc { white-space: nowrap; }
+.ct-acc button + button { margin-left: 4px; }
+.sec.icono { padding: 4px 8px; font-size: 13px; }
+.ct-tabla td, .ct-tabla th { padding-left: 6px; padding-right: 6px; }
+.ct-cambios td { background: #fbfcfe; font-size: 12px; color: var(--gris); }
+.ct-cambios b { color: var(--navy); display: block; margin-bottom: 4px; }
+.ct-estado, .ct-chip { white-space: nowrap; }
+.ct-estado { font-size: 11px; border-radius: 20px; padding: 2px 9px; font-weight: 600; }
+.ct-estado.sin-datos, .ct-chip.sin-datos { background: #eef0f3; color: var(--gris); }
+.ct-estado.patio, .ct-chip.patio { background: #e8f0fe; color: #1a4fa0; }
+.ct-estado.liberacion, .ct-chip.liberacion { background: #efe8fd; color: #5b3aa8; }
+.ct-estado.extraccion, .ct-chip.extraccion { background: var(--alerta-bg); color: var(--alerta); }
+.ct-estado.devolucion, .ct-chip.devolucion { background: var(--ok-bg); color: var(--ok); }
+
 /* Historial */
 .filtros { margin-bottom: 14px; }
 .filtros input { flex: 2; min-width: 240px; }

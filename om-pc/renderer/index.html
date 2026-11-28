@@ -16,6 +16,7 @@
     <button class="nav activo" data-vista="chat"><span class="ico">💬</span>Om</button>
     <button class="nav" data-vista="extractos"><span class="ico">📄</span>Extractos BL</button>
     <button class="nav" data-vista="historial"><span class="ico">🗂️</span>Historial</button>
+    <button class="nav" data-vista="contenedores"><span class="ico">🚛</span>Contenedores</button>
     <button class="nav" data-vista="cuentas"><span class="ico">💵</span>Cuentas por pagar</button>
     <button class="nav" data-vista="ajustes"><span class="ico">⚙️</span>Ajustes</button>
   </nav>
@@ -76,6 +77,35 @@
       <button class="sec peq alerta" id="h-sin-cliente" hidden></button>
     </div>
     <div id="h-lista" class="historial"></div>
+  </section>
+
+  <!-- CONTENEDORES -->
+  <section class="vista" id="vista-contenedores">
+    <header class="cab"><h1>Contenedores</h1><p>Añade un BL y anota por contenedor la llegada a patio, liberación, extracción y devolución. Om calcula los tiempos entre pasos.</p><button class="sec peq" id="ct-csv">Exportar a Excel</button></header>
+    <div class="panel ct-añadir">
+      <div class="fila">
+        <label class="campo">BL<input type="text" id="ct-bl" list="ct-lista-bl" placeholder="Número de BL (del historial o nuevo)"></label>
+        <label class="campo ct-codigos">Contenedores (solo si el BL no los trae)<input type="text" id="ct-codigos" placeholder="MSKU1234565, CMAU1234564…"></label>
+        <button class="pri" id="ct-añadir">Desglosar BL</button>
+      </div>
+      <datalist id="ct-lista-bl"></datalist>
+      <p class="aviso" id="ct-aviso"></p>
+    </div>
+    <div class="fila filtros ct-filtros">
+      <div id="ct-resumen" class="ct-resumen"></div>
+      <span class="flex"></span>
+      <input type="search" id="ct-buscar" placeholder="Buscar BL o contenedor…">
+      <select id="ct-estado" aria-label="Filtrar por estado">
+        <option value="">Todos los estados</option>
+        <option value="sin-datos">Sin datos</option>
+        <option value="patio">En patio</option>
+        <option value="liberacion">Liberado</option>
+        <option value="extraccion">Extraído</option>
+        <option value="devolucion">Devuelto</option>
+      </select>
+      <select id="ct-cliente" aria-label="Filtrar por cliente"></select>
+    </div>
+    <div id="ct-lista" class="ct-lista"></div>
   </section>
 
   <!-- CUENTAS POR PAGAR -->
@@ -188,5 +218,7 @@
 <script src="app.js"></script>
 <script src="cuentas-logica.js"></script>
 <script src="cuentas.js"></script>
+<script src="contenedores-logica.js"></script>
+<script src="contenedores.js"></script>
 </body>
 </html>

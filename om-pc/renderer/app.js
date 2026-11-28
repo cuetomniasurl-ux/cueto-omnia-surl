@@ -68,6 +68,7 @@
     if (vista === 'historial') { pintarListaClientes(); pintarHistorial(); }
     if (vista === 'ajustes') pintarClientes();
     if (vista === 'cuentas' && window.OmCuentas) window.OmCuentas.pintar();
+    if (vista === 'contenedores' && window.OmContenedores) window.OmContenedores.pintar();
     if (vista === 'chat') $('#chat-texto').focus();
   }
   document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', () => irA(b.dataset.vista)));
@@ -876,6 +877,7 @@
   (async function iniciar() {
     estado.datos = await window.om.leer();
     estado.datos.pagos = estado.datos.pagos || [];
+    estado.datos.contenedores = estado.datos.contenedores || [];
     pintarListaClientes();
     pintarModo();
     pintarAjustes();
