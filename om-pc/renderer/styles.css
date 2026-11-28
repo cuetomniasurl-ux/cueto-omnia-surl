@@ -389,3 +389,11 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--n
 input[type=number], input[type=date], input[type=datetime-local] { padding: 8px 10px; }
 .pg-form input[type=date], .pg-form input[type=number] { width: 100%; }
 .cal-estado:empty { display: none; }
+/* Extractos: los bloques no se encogen; el panel tiene su barra para subir y bajar */
+.bloques { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
+.bloques > * { flex-shrink: 0; }
+.salida { overflow: hidden; }
+/* Extractos: el resultado (cotejo y datos del BL) a la izquierda, ancho; el texto del set a la derecha */
+.extractos { grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr); }
+.extractos > .salida { order: 1; }
+.extractos > .entrada { order: 2; }

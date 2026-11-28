@@ -22,6 +22,7 @@
     ['bultos', 'Bultos'],
     ['descripcion', 'Descripción'],
     ['pesoBruto', 'Peso bruto'],
+    ['pesoNeto', 'Peso neto'],
     ['volumen', 'Volumen'],
     ['flete', 'Flete'],
     ['fechaEmbarque', 'Fecha de embarque'],
@@ -171,6 +172,20 @@
     return m ? (m[1].replace(/\s/g, '') + ' ' + m[2].toUpperCase()) : '';
   }
 
+  // Peso neto escrito en el documento ("NET WEIGHT 58000L", "PESO NETO: 26,308.80 KG").
+  function pesoNetoDe(t) {
+    const m = String(t).match(/(?:N\s?E\s?T\s+W\s?E\s?I\s?G\s?H\s?T|PESO\s+NETO|\bN\.\s?W\.)[^\d\n]{0,15}?(\d[\d.,]*)\s*(KGS?|KILOS|K|LBS?|L)?\b/i);
+    if (!m) return '';
+    const u = !m[2] ? 'KG' : /^L/i.test(m[2]) ? 'LBS' : 'KG';
+    return m[1] + ' ' + u;
+  }
+  // Peso en kilos (las libras se pasan a kilos) para comparar.
+  const enKilos = (txt) => {
+    const m = String(txt || '').match(/(\d[\d.,]*)\s*(LBS?|KGS?|K)?/i);
+    const v = m ? aNumero(m[1]) : null;
+    return v == null ? null : m[2] && /^L/i.test(m[2]) ? v * 0.45359237 : v;
+  };
+
   function analizar(texto) {
     const t = String(texto || '').replace(/\r/g, '');
     const lineas = t.split('\n');
@@ -208,7 +223,7 @@
     if (partesDe.descripcion && partesDe.descripcion.length) {
       const limpias = partesDe.descripcion
         .filter((x) => !/CONTAINER|S\.?\s?L\.?\s?W\.?\s?C|^SN:|TEMP:|^\d[\d.,]*\s*(?:CASES?|CARTONS|CTNS?|PKGS?|PACKAGES|BULTOS|BOXES|PALLETS)\s*$/i.test(x))
-        .map((x) => x.replace(/\s+\d*\s*NET\s+WEIGH\s*T?.*$/i, '').trim())
+        .map((x) => x.replace(/(?:^|\s+)\d*\s*N\s?E\s?T\s+W\s?E\s?I\s?G\s?H\s?T?\b.*$/i, '').trim())
         .filter(Boolean);
       r.descripcion = limpias.join(', ');
     }
@@ -252,6 +267,9 @@
 
     r.bultos = numero(t, 'PACKAGES|PKGS?|CARTONS|CTNS?|CASES|PALLETS|PLTS?|BULTOS|BAGS|SACOS|CAJAS|BOXES|ROLLS|DRUMS|UNITS|PCS');
     r.pesoBruto = numero(t, 'KGS?|KILOS|KILOGRAMS|K').replace(/ K$/, ' KG') || numero(t, 'LBS');
+    r.pesoNeto = pesoNetoDe(t);
+    // En libras, se añade su equivalente en kilos para cotejar de un vistazo.
+    if (/LBS$/.test(r.pesoNeto)) r.pesoNeto += ' (' + new Intl.NumberFormat('es-ES', { useGrouping: 'always', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(enKilos(r.pesoNeto)) + ' KG)';
 
     // Número de booking (no va en el extracto; sirve para enlazar bookings en seguimiento con su set).
     const pb = buscarEtiqueta(lineas, 'booking', /BOOKING\s*(?:NO\.?|N[ºO°]\.?|NUMBER|REF(?:ERENCE)?\.?|#)?\s*[:.]?/i, (v) => /\d{4,}/.test(v));
@@ -417,6 +435,7 @@
       peso: aNumero((texto.match(/(?:GROSS\s+WEIGHT|G\.?\s?W\.?|PESO\s+BRUTO)[^\d\n]{0,25}(\d[\d.,]*)/i) || [])[1]) ??
         (tipo !== 'bl' ? columna(texto, /PESO\s+BRUTO|GROSS\s+WEIGHT/i) : null) ??
         aNumero(numero(texto, 'KGS?|KILOS|KILOGRAMS')),
+      pesoNeto: tipo !== 'bl' ? (columna(texto, /PESO\s+NETO|NET\s+WEIGHT/i) ?? enKilos(pesoNetoDe(texto))) : null,
       bultos: aNumero(numero(texto, 'PACKAGES|PKGS?|CARTONS|CTNS?|PALLETS|PLTS?|BULTOS|BAGS|SACOS|CAJAS|BOXES|ROLLS|DRUMS')) ??
         (tipo !== 'bl' ? columna(texto, /\b(?:BULTOS|PACKAGES|PKGS|CAJAS|CARTONS|CTNS|CANTIDAD|QTY)\b/i) : null),
       bl: '',
@@ -472,6 +491,11 @@
         if (dif > 0.005) notas.push(['mal', nombre + ': peso bruto ' + fmtNum(d.peso) + ' kg; el ' + ref + ' dice ' + bl.pesoBruto + '.']);
         else notas.push(['ok', nombre + ': peso bruto cuadra.']);
       }
+      const netoBL = enKilos(bl.pesoNeto);
+      if (netoBL && d.pesoNeto && (doc.tipo === 'packing' || doc.tipo === 'factura')) {
+        if (Math.abs(d.pesoNeto - netoBL) / netoBL > 0.005) notas.push(['mal', nombre + ': peso neto ' + fmtNum(d.pesoNeto) + ' kg; el ' + ref + ' dice ' + bl.pesoNeto + '.']);
+        else notas.push(['ok', nombre + ': peso neto cuadra.']);
+      }
       if (bultosBL && d.bultos && (doc.tipo === 'packing' || doc.tipo === 'factura')) {
         if (d.bultos !== bultosBL) notas.push(['mal', nombre + ': ' + fmtNum(d.bultos) + ' bultos; el ' + ref + ' dice ' + bl.bultos + '.']);
         else notas.push(['ok', nombre + ': bultos cuadran.']);
@@ -515,7 +539,13 @@
       bls: bls.map((datos) => {
         // Cada documento se coteja con el BL que cita; si no cita ninguno, con todos.
         const suyos = docs.filter((d) => d.tipo !== 'bl' && (!d.datos.bl || d.datos.bl === datos.bl || bls.length === 1));
-        return { datos, notas: cotejar(datos, suyos) };
+        const notas = cotejar(datos, suyos);
+        // Peso neto: si el BL no lo trae, se toma de la lista de empaque (o la factura) y se dice de dónde sale.
+        if (!datos.pesoNeto) {
+          const fuente = suyos.find((d) => d.tipo === 'packing' && d.datos.pesoNeto) || suyos.find((d) => d.tipo === 'factura' && d.datos.pesoNeto);
+          if (fuente) datos.pesoNeto = fmtNum(fuente.datos.pesoNeto) + ' KG (según ' + (fuente.tipo === 'packing' ? 'lista de empaque' : 'factura') + ')';
+        }
+        return { datos, notas };
       }),
     };
   }

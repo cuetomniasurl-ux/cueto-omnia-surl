@@ -50,7 +50,7 @@
   }
 
   const CAMPOS_BL = ['naviera', 'buque', 'viaje', 'embarcador', 'consignatario', 'notificar', 'puertoCarga', 'puertoDescarga', 'lugarEntrega',
-    'contenedores', 'precintos', 'bultos', 'descripcion', 'pesoBruto', 'volumen', 'flete', 'fechaEmbarque', 'emision', 'booking'];
+    'contenedores', 'precintos', 'bultos', 'descripcion', 'pesoBruto', 'pesoNeto', 'volumen', 'flete', 'fechaEmbarque', 'emision', 'booking'];
 
   // Calcula qué se añade y qué se completa, sin tocar los datos. Devuelve el resultado listo para guardar.
   // opciones.reemplazar: corrige una carga anterior. Quita lo que vino de paquetes de Claude

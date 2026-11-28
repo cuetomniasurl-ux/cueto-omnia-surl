@@ -207,3 +207,15 @@ const fM = setM.documentos[1].datos;
 assert.deepStrictEqual([fM.numero, fM.peso, fM.bultos, fM.totalValor, fM.moneda], ['100633', 26808.8, 1450, 27130.52, 'USD']);
 assert.ok(!setM.bls[0].notas.some(([k]) => k === 'mal'), JSON.stringify(setM.bls[0].notas));
 console.log('OK: set maquetado (factura, PL y oferta)');
+
+// Peso neto: del BL (libras con su equivalente en kilos) o, si falta, de la lista de empaque.
+{
+  const bl = 'BILL OF LADING\nB/L No: SMLU9315687A\nCONTAINER SZLU7014478\n1450 CASES  26808.80 KGS\n4/10# CHICKEN  1 NET WEIGHT 58000L';
+  const pl = 'PACKING LIST\n  CANTIDAD   Peso Neto (kg)  Peso Bruto (kg)\n   1450      26,308.80       26,808.80';
+  const r = BL.analizarSet(bl + '\n\f\n' + pl);
+  assert.strictEqual(r.bls[0].datos.pesoNeto, '58000 LBS (26.308,36 KG)');
+  assert.ok(r.bls[0].notas.some(([k, t]) => k === 'ok' && /peso neto cuadra/.test(t)));
+  const r2 = BL.analizarSet(bl.replace(/1 NET WEIGHT 58000L/, '') + '\n\f\n' + pl);
+  assert.strictEqual(r2.bls[0].datos.pesoNeto, '26.308,8 KG (según lista de empaque)');
+  console.log('OK: peso neto');
+}
