@@ -14,5 +14,7 @@ contextBridge.exposeInMainWorld('om', {
   abrirExpediente: (ruta) => ipcRenderer.invoke('expedientes:abrir', ruta),
   guardarComprobante: (datos) => ipcRenderer.invoke('pagos:guardarComprobante', datos),
   abrirComprobante: (ruta) => ipcRenderer.invoke('pagos:abrirComprobante', ruta),
+  elegirSeguimiento: () => ipcRenderer.invoke('seguimiento:elegir'),
+  leerSeguimiento: () => ipcRenderer.invoke('seguimiento:leer'),
   abrirCarpetaDatos: () => ipcRenderer.invoke('carpeta:datos'),
 });

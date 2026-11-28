@@ -173,6 +173,17 @@
     return { viajes, bookings, bloques: bloques.length };
   }
 
+  // Saca el parte de un archivo del seguimiento: primero el bloque <pre id="parte-om"> (o <script
+  // type="text/plain" id="parte-om">) del artefacto; si no lo hay, el texto entero si trae bloques.
+  function parteDeArchivo(contenido) {
+    const t = String(contenido || '');
+    const m = t.match(/<(pre|script|div|textarea)[^>]*\bid=["']parte-om["'][^>]*>([\s\S]*?)<\/\1>/i);
+    const entidades = (x) => x.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
+    if (m) return { texto: entidades(m[2].replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')), origen: 'bloque' };
+    if (/<html|<body|<div/i.test(t)) return { texto: '', origen: 'sin-bloque' };
+    return { texto: t, origen: 'texto' };
+  }
+
   // Texto para pedirle el parte a Claude: qué seguir, de dónde y en qué formato devolverlo.
   function pedidoParte(viajes, bookings, ahora) {
     const pleca = '━━━━━━━━━━━━━━━━━━━━';
@@ -194,7 +205,10 @@
       '- No inventes: si un dato no consta, pon —.',
       '- Fechas en formato dd/mm/aaaa hh:mm.',
       '',
-      'Devuélvelo EXACTAMENTE en este formato, un bloque por buque y uno por booking, separados por plecas:',
+      'Devuélvelo EXACTAMENTE en este formato, un bloque por buque y uno por booking, separados por plecas.',
+      'Y en el artefacto del seguimiento, mantén SIEMPRE al final este mismo parte dentro de un bloque oculto',
+      '<pre id="parte-om" hidden> … </pre> (sustitúyelo en cada actualización): la app de Om lo lee con «Actualizar».',
+      '',
       pleca,
       'Buque: NOMBRE',
       'Viaje: XXX',
@@ -218,7 +232,7 @@
     ].join('\n');
   }
 
-  const api = { parsearParte, pedidoParte, claveViaje, viajesDesdeBL, añadirBookings, combinar, clasificar, aplicar, normalizarFecha, CAMPOS };
+  const api = { parteDeArchivo, parsearParte, pedidoParte, claveViaje, viajesDesdeBL, añadirBookings, combinar, clasificar, aplicar, normalizarFecha, CAMPOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OmCalLogica = api;
 })(typeof window !== 'undefined' ? window : globalThis);

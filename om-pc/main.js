@@ -63,6 +63,7 @@ ipcMain.handle('datos:guardar', (_e, parcial) => {
   if (parcial.viajes) d.viajes = parcial.viajes;
   if (parcial.bookings) d.bookings = parcial.bookings;
   if (parcial.ultimaActualizacion) d.ultimaActualizacion = parcial.ultimaActualizacion;
+  if ('ultimaLecturaSeguimiento' in parcial) d.ultimaLecturaSeguimiento = parcial.ultimaLecturaSeguimiento;
   if (parcial.ajustes) {
     const { claveCifrada, tieneClave, accesos, ...resto } = parcial.ajustes;
     d.ajustes = { ...d.ajustes, ...resto };
@@ -101,6 +102,31 @@ ipcMain.handle('archivo:descomprimir', async (_e, ruta) => {
 });
 
 ipcMain.handle('carpeta:datos', () => shell.showItemInFolder(ARCHIVO()));
+
+// ---------- Archivo del seguimiento (artefacto de Claude) ----------
+// Beatriz elige el archivo una vez; «Actualizar» lo lee. Solo se lee ese archivo.
+ipcMain.handle('seguimiento:elegir', async (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Archivo del seguimiento de Claude',
+    properties: ['openFile'],
+    filters: [{ name: 'Seguimiento (HTML o texto)', extensions: ['html', 'htm', 'txt', 'md'] }],
+  });
+  if (r.canceled || !r.filePaths[0]) return '';
+  const d = leer();
+  d.ajustes.archivoSeguimiento = r.filePaths[0];
+  escribir(d);
+  return r.filePaths[0];
+});
+
+ipcMain.handle('seguimiento:leer', () => {
+  const ruta = leer().ajustes.archivoSeguimiento;
+  if (!ruta) return { error: 'Elige primero el archivo del seguimiento en Ajustes.' };
+  if (!fs.existsSync(ruta)) return { error: 'No encuentro el archivo del seguimiento (' + path.basename(ruta) + '). ¿Se movió o cambió de nombre? Elígelo de nuevo en Ajustes.' };
+  const st = fs.statSync(ruta);
+  if (st.size > 20 * 1024 * 1024) return { error: 'El archivo del seguimiento es demasiado grande.' };
+  return { texto: fs.readFileSync(ruta, 'utf8'), modificado: st.mtimeMs, nombre: path.basename(ruta) };
+});
 
 // ---------- Expedientes ----------
 ipcMain.handle('expedientes:elegirCarpeta', async (e) => {

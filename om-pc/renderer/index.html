@@ -84,8 +84,9 @@
   <section class="vista" id="vista-calendario">
     <header class="cab"><h1>Calendario de buques</h1><p>Salidas y llegadas de los buques con carga tuya (BL de los sets y bookings en seguimiento).</p>
       <button class="sec peq" id="cal-nuevo-booking">+ Booking en seguimiento</button>
-      <button class="sec" id="cal-pedir">📋 Pedir parte a Claude</button>
-      <button class="pri" id="cal-pegar">📥 Pegar parte</button>
+      <button class="sec peq" id="cal-pedir">📋 Pedir parte a Claude</button>
+      <button class="sec peq" id="cal-pegar">📥 Pegar parte</button>
+      <button class="pri" id="cal-actualizar">⟳ Actualizar</button>
     </header>
     <p class="cal-estado" id="cal-estado"></p>
     <div class="cal-alerta" id="cal-alerta-sinset" hidden></div>
@@ -274,6 +275,13 @@
         <button class="pri" type="submit">Añadir</button>
       </form>
       <div id="aj-clientes" class="clientes"></div>
+
+      <h2>Archivo del seguimiento (Claude)</h2>
+      <p class="tenue">El artefacto de seguimiento que Claude va sustituyendo (por ejemplo, en la carpeta temp de Onbazar). «⟳ Actualizar» del Calendario lo lee y aplica el parte que lleva dentro (bloque <code>parte-om</code>). Om solo lee este archivo; no lo modifica.</p>
+      <div class="fila">
+        <span id="aj-seg-ruta" class="ruta"></span>
+        <button class="sec" id="aj-seg-elegir">Elegir archivo</button>
+      </div>
 
       <h2>Expedientes</h2>
       <p class="tenue">Cada set se guarda en su propia carpeta: <i>001 - BL … - FAC … - producto - buque viaje</i>, con el número siguiente a los que ya hay. Si llega un set corregido de un BL que ya tiene expediente, se sustituye en su carpeta: los archivos viejos que puso Om van a la Papelera y los que añadiste tú a mano se respetan.</p>

@@ -213,12 +213,33 @@
     await A.copiar(texto);
   }
 
-  function aplicarParte() {
-    const texto = $('#cal-parte-texto').value;
+  // «Actualizar»: lee el archivo del seguimiento que mantiene Claude y aplica su parte.
+  async function actualizarDesdeArchivo() {
+    const r = await window.om.leerSeguimiento();
+    if (r.error) { $('#cal-estado').textContent = r.error; return; }
+    const ultima = datos().ultimaLecturaSeguimiento || {};
+    const cuando = new Date(r.modificado).toLocaleString('es-ES');
+    if (ultima.modificado === r.modificado) {
+      $('#cal-estado').textContent = 'Sin novedades: el seguimiento no ha cambiado desde la última vez (modificado ' + cuando + ').';
+      return;
+    }
+    const p = K.parteDeArchivo(r.texto);
+    if (p.origen === 'sin-bloque') {
+      $('#cal-estado').textContent = 'El archivo «' + r.nombre + '» aún no trae el bloque del parte. Pídele a Claude, una vez, que añada al artefacto el bloque <pre id="parte-om" hidden> con el parte (va en el texto de «📋 Pedir parte a Claude»).';
+      return;
+    }
+    if (aplicarParte(p.texto, 'Archivo «' + r.nombre + '» (modificado ' + cuando + ')')) {
+      datos().ultimaLecturaSeguimiento = { modificado: r.modificado };
+      A.guardar({ ultimaLecturaSeguimiento: datos().ultimaLecturaSeguimiento });
+    }
+  }
+
+  function aplicarParte(textoArchivo, origen) {
+    const texto = typeof textoArchivo === 'string' ? textoArchivo : $('#cal-parte-texto').value;
     const p = K.parsearParte(texto);
     if (!p.viajes.length && !p.bookings.length) {
-      $('#cal-estado').textContent = 'No encontré ningún bloque de buque ni de booking en ese texto. Revisa que sea el parte de Claude con «Buque:» / «Booking:».';
-      return;
+      $('#cal-estado').textContent = 'No encontré ningún bloque de buque ni de booking ' + (origen ? 'en el ' + origen.toLowerCase() : 'en ese texto') + '. Revisa que sea el parte de Claude con «Buque:» / «Booking:».';
+      return false;
     }
     const cuando = new Date().toISOString();
     const avisos = [];
@@ -256,9 +277,10 @@
     $('#cal-parte-texto').value = '';
     $('#cal-pegar-panel').hidden = true;
     $('#cal-pedido-panel').hidden = true;
-    $('#cal-estado').textContent = '✔ Parte aplicado ' + new Date().toLocaleString('es-ES') + ' · ' + p.viajes.length + ' buque(s), ' + p.bookings.length + ' booking(s), ' + cambios.length + ' cambio(s).';
+    $('#cal-estado').textContent = '✔ Parte aplicado ' + new Date().toLocaleString('es-ES') + (origen ? ' · ' + origen : '') + ' · ' + p.viajes.length + ' buque(s), ' + p.bookings.length + ' booking(s), ' + cambios.length + ' cambio(s).';
     pintarResultado({ avisos }, cambios);
     pintar();
+    return true;
   }
 
   const legible = (v) => (v == null || v === '' ? '—' : v === true ? 'Sí' : v === false ? 'No' : /^\d{4}-\d{2}-\d{2}T/.test(String(v)) ? fh(v) : String(v));
@@ -292,7 +314,8 @@
   $('#cal-pegar').addEventListener('click', () => { $('#cal-pegar-panel').hidden = false; $('#cal-parte-texto').focus(); });
   $('#cal-pegar-cerrar').addEventListener('click', () => { $('#cal-pegar-panel').hidden = true; });
   $('#cal-pedido-cerrar').addEventListener('click', () => { $('#cal-pedido-panel').hidden = true; });
-  $('#cal-aplicar').addEventListener('click', aplicarParte);
+  $('#cal-aplicar').addEventListener('click', () => aplicarParte());
+  $('#cal-actualizar').addEventListener('click', actualizarDesdeArchivo);
   $('#bk-añadir').addEventListener('click', añadirBooking);
   $('#cal-nuevo-booking').addEventListener('click', () => { $('#bk-panel').open = true; $('#bk-panel').scrollIntoView({ behavior: 'smooth' }); $('#bk-numero').focus(); });
 

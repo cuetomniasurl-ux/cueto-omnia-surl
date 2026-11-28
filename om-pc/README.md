@@ -11,6 +11,11 @@ Aplicación de escritorio de Om para Beatriz Aguila Cueto.
 | **Historial** | Extractos guardados en el PC, clasificados por línea de negocio, con buscador. Exporta todo a Excel (CSV). |
 | **Ajustes** | Pleca, ocultar campos vacíos, clave de IA (cifrada con Windows), copia de seguridad y recuperación. |
 
+## Cambios pendientes de la próxima versión
+
+- **⟳ Actualizar en el Calendario lee el artefacto del seguimiento de Claude.** En **Ajustes → Archivo del seguimiento** se elige una vez el archivo (por ejemplo, el de la carpeta temp de Onbazar). Om busca dentro el bloque `<pre id="parte-om" hidden>` con el parte por plecas y lo aplica. Si el archivo no ha cambiado, avisa "sin novedades". Om solo lee ese archivo, nunca lo modifica.
+- El pedido para Claude ya incluye la instrucción de mantener ese bloque en el artefacto.
+
 ## Novedades 2.0: calendario de buques y Om sin APIs
 
 - **Calendario de buques** (🚢), sin APIs de pago:

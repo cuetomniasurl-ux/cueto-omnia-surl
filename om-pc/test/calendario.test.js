@@ -119,3 +119,16 @@ assert.match(ped, /Estado portal:/);
 // El pedido se puede parsear a sí mismo sin romper (plantilla con valores de ejemplo).
 assert.ok(K.parsearParte(ped).bloques >= 2);
 console.log('OK: parte de Claude');
+
+// ---- Archivo del seguimiento (artefacto de Claude) ----
+const html = '<!doctype html><html><body><h1>Seguimiento</h1><p>Buque: esto es prosa, no cuenta</p>' +
+  '<pre id="parte-om" hidden>━━━━━━━━━━━━━━━━━━━━\nBuque: QUETZAL\nViaje: CUB6129\nEstado portal: Arribado\nFecha estado: 25/11/2026 20:30\nManifiesto: 0627/2026 &amp; anexo\n━━━━━━━━━━━━━━━━━━━━</pre></body></html>';
+const pa = K.parteDeArchivo(html);
+assert.strictEqual(pa.origen, 'bloque');
+const pq = K.parsearParte(pa.texto);
+assert.deepStrictEqual(pq.viajes.map((v) => [v.key, v.estadoPortal, v.manifiesto]), [['QUETZAL / CUB6129', 'Arribado', '0627/2026 & anexo']]);
+assert.strictEqual(K.parteDeArchivo('<html><body>sin bloque</body></html>').origen, 'sin-bloque');
+assert.strictEqual(K.parteDeArchivo('Buque: X\nViaje: 1').origen, 'texto');
+assert.strictEqual(K.parteDeArchivo('<script type="text/plain" id="parte-om">Booking: 123</script>').texto, 'Booking: 123');
+assert.match(K.pedidoParte([], [], 'x'), /<pre id="parte-om" hidden>/);
+console.log('OK: archivo del seguimiento');

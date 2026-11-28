@@ -740,6 +740,7 @@
     $('#aj-separador').value = a.separador;
     $('#aj-vacios').checked = !!a.ocultarVacios;
     $('#aj-exp-ruta').textContent = a.carpetaExpedientes || 'Sin elegir';
+    $('#aj-seg-ruta').textContent = a.archivoSeguimiento || 'Sin elegir';
     $('#aj-pct').value = String(porcentaje()).replace('.', ',');
   }
   $('#aj-pct').addEventListener('change', (e) => {
@@ -812,6 +813,14 @@
     $('#aj-cliente-nuevo').value = '';
     aviso('Cliente «' + nuevo + '» añadido');
     pintarClientes(); pintarListaClientes();
+  });
+  $('#aj-seg-elegir').addEventListener('click', async () => {
+    const ruta = await window.om.elegirSeguimiento();
+    if (!ruta) return;
+    estado.datos.ajustes.archivoSeguimiento = ruta;
+    estado.datos.ultimaLecturaSeguimiento = null;
+    pintarAjustes();
+    aviso('Archivo del seguimiento elegido');
   });
   $('#aj-exp-elegir').addEventListener('click', async () => {
     const ruta = await window.om.elegirCarpetaExpedientes();
