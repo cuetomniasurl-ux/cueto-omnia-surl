@@ -11,6 +11,10 @@ Aplicación de escritorio de Om para Beatriz Aguila Cueto.
 | **Historial** | Extractos guardados en el PC, clasificados por línea de negocio, con buscador. Exporta todo a Excel (CSV). |
 | **Ajustes** | Pleca, ocultar campos vacíos, clave de IA (cifrada con Windows), copia de seguridad y recuperación. |
 
+## Cambios pendientes de la próxima versión
+
+- **Imagen de la app: Om** (el perro salchicha con gafas, avatar "solo Om"), recortado de la foto `IMG-20261126-WA0031_12_pi3x.jpg` de TEMP ONBAZAR / OM / 12 Om — imagen. Va en el icono del programa y del escritorio, en el logo de la barra lateral y en el de los reportes PDF.
+
 ## Novedades 2.5: reportes en PDF
 
 - **📄 PDF en cada sección** (Extractos, Historial, Contenedores, Cuentas por pagar y Calendario). El reporte sale con lo que se ve en pantalla, filtros incluidos, y lleva logo, fecha, totales y estados en color. Se elige dónde guardarlo y se abre al terminar.

@@ -10,7 +10,7 @@
   const CSS = `
     *{box-sizing:border-box} body{font-family:"Segoe UI",Roboto,Arial,sans-serif;color:#1a1a1a;font-size:10.5px;margin:0}
     header{display:flex;align-items:center;gap:12px;border-bottom:3px solid #0a2540;padding-bottom:8px;margin-bottom:10px}
-    header img{width:42px;height:42px;border-radius:6px} header h1{margin:0;font-size:18px;color:#0a2540} header .sub{color:#5f6b7a;font-size:10px}
+    header img{width:44px;height:44px;border-radius:50%} header h1{margin:0;font-size:18px;color:#0a2540} header .sub{color:#5f6b7a;font-size:10px}
     header .der{margin-left:auto;text-align:right;color:#5f6b7a;font-size:10px}
     .filtros{background:#eef3f8;border-radius:6px;padding:5px 8px;margin-bottom:10px;font-size:10px;color:#0a2540}
     h2{font-size:13px;color:#0a2540;margin:14px 0 6px;border-bottom:1px solid #e1e6ee;padding-bottom:3px}
