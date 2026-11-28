@@ -1,5 +1,5 @@
 'use strict';
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('om', {
   leer: () => ipcRenderer.invoke('datos:leer'),
@@ -8,6 +8,10 @@ contextBridge.exposeInMainWorld('om', {
   guardarTexto: (nombre, texto, tipo) => ipcRenderer.invoke('archivo:guardarTexto', { nombre, texto, tipo }),
   exportarRespaldo: () => ipcRenderer.invoke('respaldo:exportar'),
   importarRespaldo: () => ipcRenderer.invoke('respaldo:importar'),
+  rutaDeArchivo: (archivo) => { try { return webUtils.getPathForFile(archivo) || ''; } catch { return ''; } },
+  elegirCarpetaExpedientes: () => ipcRenderer.invoke('expedientes:elegirCarpeta'),
+  guardarExpediente: (datos) => ipcRenderer.invoke('expedientes:guardar', datos),
+  abrirExpediente: (ruta) => ipcRenderer.invoke('expedientes:abrir', ruta),
   abrirCarpetaDatos: () => ipcRenderer.invoke('carpeta:datos'),
   chat: (mensajes) => ipcRenderer.invoke('ia:chat', mensajes),
   cancelarChat: () => ipcRenderer.invoke('ia:cancelar'),

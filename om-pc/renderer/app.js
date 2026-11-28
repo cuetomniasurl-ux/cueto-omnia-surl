@@ -102,7 +102,7 @@
     const cont = $('#bl-bloques');
     const n = estado.actuales.length;
     $('#bl-cuenta').textContent = n ? n + (n === 1 ? ' BL' : ' BL distintos') : 'Sin extractos todavía';
-    ['#bl-copiar-todo', '#bl-exportar', '#bl-guardar'].forEach((s) => { $(s).disabled = !n; });
+    ['#bl-copiar-todo', '#bl-exportar', '#bl-guardar', '#bl-expediente'].forEach((s) => { $(s).disabled = !n; });
     if (!n) {
       cont.replaceChildren(el('div', { class: 'vacio', text: 'Aquí saldrá un bloque por cada BL, listo para copiar.' }));
       return;
@@ -144,7 +144,23 @@
         ]),
         ...notas.map(([k, t]) => el('div', { class: 'nota ' + k, text: (k === 'ok' ? '✔ ' : '✖ ') + t })),
       ]) : null;
-      return el('div', { class: 'bloque' }, [cab, cotejo, el('div', { class: 'bloque-cuerpo' }, [campos, previa])]);
+      a.exp = a.exp || { factura: '', producto: window.OmBL.productoCorto(a.datos.descripcion) };
+      const carpeta = el('div', { class: 'carpeta' });
+      const pintarCarpeta = () => {
+        carpeta.textContent = '📁 ### - ' + ['BL ' + (a.datos.bl || '?'), a.exp.factura && 'FAC ' + a.exp.factura, a.exp.producto,
+          [a.datos.buque, a.datos.viaje].filter(Boolean).join(' ')].filter(Boolean).join(' - ');
+      };
+      const campoExp = (k, etiqueta) => {
+        const id = 'e' + i + '-' + k;
+        const inp = el('input', { type: 'text', id, value: a.exp[k] || '' });
+        inp.addEventListener('input', () => { a.exp[k] = inp.value; pintarCarpeta(); });
+        return [el('label', { for: id, text: etiqueta }), inp];
+      };
+      pintarCarpeta();
+      const exp = el('div', { class: 'expediente' }, [...campoExp('factura', 'Factura'), ...campoExp('producto', 'Producto'), carpeta]);
+      // El nombre de carpeta se actualiza también al corregir BL, buque o viaje.
+      campos.addEventListener('input', pintarCarpeta);
+      return el('div', { class: 'bloque' }, [cab, cotejo, exp, el('div', { class: 'bloque-cuerpo' }, [campos, previa])]);
     }));
   }
 
@@ -155,7 +171,16 @@
     estado.documentos = r.documentos;
     return r.bls
       .filter((b) => Object.values(b.datos).some((v) => v))
-      .map((b) => ({ datos: b.datos, notas: b.notas, linea }));
+      .map((b) => {
+        // Factura(s) del set que corresponden a este BL.
+        const facturas = (r.documentos || [])
+          .filter((d) => d.tipo === 'factura' && d.datos.numero && (!d.datos.bl || d.datos.bl === b.datos.bl))
+          .map((d) => d.datos.numero);
+        return {
+          datos: b.datos, notas: b.notas, linea,
+          exp: { factura: [...new Set(facturas)].join('+'), producto: window.OmBL.productoCorto(b.datos.descripcion) },
+        };
+      });
   }
 
   function resumenSet() {
@@ -185,12 +210,14 @@
       if (/\.pdf$/i.test(archivo.name) || archivo.type === 'application/pdf') {
         if (!window.OmPDF) throw new Error('el lector de PDF no cargó');
         texto = await window.OmPDF.textoDePDF(await archivo.arrayBuffer());
+        estado.archivoSet = window.om.rutaDeArchivo(archivo);
         if (texto.replace(/\s/g, '').length < 40) {
           av.textContent = 'Ese PDF parece escaneado (es una imagen y no tiene texto). Pega el texto a mano o pásaselo al chat con IA.';
           return;
         }
       } else {
         texto = await archivo.text();
+        estado.archivoSet = window.om.rutaDeArchivo(archivo);
       }
       $('#bl-texto').value = texto;
       av.textContent = '';
@@ -200,9 +227,9 @@
     }
   }
 
-  function guardarActuales() {
+  function guardarActuales(expedientes) {
     const faltan = estado.actuales.filter((a) => !String(a.datos.bl || '').trim());
-    if (faltan.length) { aviso('Falta el número de BL en algún bloque'); return; }
+    if (faltan.length) { aviso('Falta el número de BL en algún bloque'); return false; }
     const lista = estado.datos.extractos;
     let nuevos = 0, actualizados = 0;
     estado.actuales.forEach((a) => {
@@ -213,24 +240,72 @@
         existente.notas = a.notas || existente.notas || [];
         existente.linea = a.linea;
         existente.actualizado = Date.now();
+        if (expedientes && expedientes[bl]) existente.expediente = expedientes[bl];
         actualizados++;
       } else {
-        lista.unshift({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), creado: Date.now(), linea: a.linea, datos: { ...a.datos }, notas: a.notas || [] });
+        lista.unshift({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), creado: Date.now(), linea: a.linea, datos: { ...a.datos }, notas: a.notas || [], expediente: expedientes ? expedientes[bl] : undefined });
         nuevos++;
       }
     });
     guardar({ extractos: lista });
-    aviso([nuevos && nuevos + ' guardado(s)', actualizados && actualizados + ' actualizado(s)'].filter(Boolean).join(', '));
+    if (!expedientes) aviso([nuevos && nuevos + ' guardado(s)', actualizados && actualizados + ' actualizado(s)'].filter(Boolean).join(', '));
+    return true;
   }
+
+  // ---------- expedientes ----------
+  async function asegurarCarpeta() {
+    if (estado.datos.ajustes.carpetaExpedientes) return true;
+    if (!confirm('Aún no has elegido la carpeta donde se crean los expedientes. ¿La eliges ahora?')) return false;
+    const ruta = await window.om.elegirCarpetaExpedientes();
+    if (!ruta) return false;
+    estado.datos.ajustes.carpetaExpedientes = ruta;
+    pintarAjustes();
+    return true;
+  }
+
+  async function guardarExpediente() {
+    const av = $('#bl-aviso');
+    if (estado.actuales.some((a) => !String(a.datos.bl || '').trim())) { aviso('Falta el número de BL en algún bloque'); return; }
+    if (!(await asegurarCarpeta())) return;
+    const items = estado.actuales.map((a) => ({
+      bl: a.datos.bl.trim().toUpperCase(),
+      factura: (a.exp && a.exp.factura || '').trim(),
+      producto: (a.exp && a.exp.producto || '').trim(),
+      buque: a.datos.buque, viaje: a.datos.viaje,
+      extracto: window.OmBL.formatear(a.datos, opcionesFormato()),
+      cotejo: window.OmBL.formatearCotejo(a.notas || []),
+    }));
+    const pedido = { items, archivoRuta: estado.archivoSet || '', textoSet: $('#bl-texto').value };
+    let r = await window.om.guardarExpediente(pedido);
+    if (r.conflictos) {
+      const lista = r.conflictos.map((c) => '• ' + c.nombre).join('\n');
+      const ok = confirm('Ya existe expediente para este BL:\n\n' + lista +
+        '\n\n¿Es un set corregido? Si aceptas, se sustituye en esa carpeta: los archivos viejos que puso Om van a la Papelera y se guardan los nuevos. Lo que añadiste tú a mano no se toca.');
+      if (!ok) return;
+      r = await window.om.guardarExpediente({ ...pedido, sustituir: true });
+    }
+    if (r.error) { av.textContent = r.error; return; }
+    const porBL = {};
+    r.resultados.forEach((x) => { porBL[x.bl] = { ruta: x.ruta, nombre: x.nombre, numero: x.numero }; });
+    guardarActuales(porBL);
+    av.replaceChildren(...r.resultados.map((x) => el('p', { class: 'resultado-exp' }, [
+      document.createTextNode((x.sustituido ? '✔ Sustituido en ' : '✔ Creado ') + x.nombre +
+        (x.eliminados && x.eliminados.length ? ' · ' + x.eliminados.length + ' archivo(s) viejo(s) a la Papelera' : '')),
+      el('button', { class: 'sec peq', text: 'Abrir carpeta', onclick: () => window.om.abrirExpediente(x.ruta) }),
+    ])));
+    aviso(r.resultados.some((x) => x.sustituido) ? 'Set corregido sustituido' : 'Expediente creado');
+  }
+  $('#bl-expediente').addEventListener('click', guardarExpediente);
 
   $('#bl-analizar').addEventListener('click', sacarExtracto);
   // Al pegar con el cuadro vacío, saca el extracto sin tener que pulsar el botón.
   $('#bl-texto').addEventListener('paste', () => {
+    estado.archivoSet = ''; // texto pegado: el expediente guarda el texto
     if ($('#bl-texto').value.trim()) return;
     setTimeout(sacarExtracto, 0);
   });
   $('#bl-copiar-todo').addEventListener('click', () => copiar(textoActual()));
-  $('#bl-guardar').addEventListener('click', guardarActuales);
+  $('#bl-guardar').addEventListener('click', () => guardarActuales());
   $('#bl-exportar').addEventListener('click', async () => {
     const nombre = 'Extracto ' + estado.actuales.map((a) => a.datos.bl || 'BL').join(' ').slice(0, 80) + '.txt';
     if (await window.om.guardarTexto(nombre, textoActual())) aviso('Exportado');
@@ -264,6 +339,9 @@
       ]),
       (x.notas || []).some(([k]) => k === 'mal') ? el('span', { class: 'etq mal', text: '✖ ' + x.notas.filter(([k]) => k === 'mal').length + ' discrepancia(s)' }) : null,
       el('span', { class: 'etq', text: x.linea }),
+      x.expediente ? el('button', { class: 'sec peq', text: 'Exp. ' + x.expediente.numero, title: x.expediente.nombre, onclick: async () => {
+        if (!(await window.om.abrirExpediente(x.expediente.ruta))) aviso('No encuentro esa carpeta: ¿se movió o renombró?');
+      } }) : null,
       el('button', { class: 'sec peq', text: 'Copiar', onclick: () => copiar(window.OmBL.formatear(x.datos, opcionesFormato())) }),
       el('button', { class: 'sec peq', text: 'Abrir', onclick: () => { estado.actuales = [{ datos: { ...x.datos }, linea: x.linea, notas: x.notas || [] }]; estado.documentos = []; pintarExtractos(); irA('extractos'); } }),
       el('button', { class: 'sec peq', text: 'Borrar', onclick: () => {
@@ -440,6 +518,7 @@
     $('#aj-separador').value = a.separador;
     $('#aj-vacios').checked = !!a.ocultarVacios;
     $('#aj-clave').value = '';
+    $('#aj-exp-ruta').textContent = a.carpetaExpedientes || 'Sin elegir';
     $('#aj-clave-estado').textContent = a.tieneClave ? 'Hay una clave guardada.' : 'Sin clave: modo local.';
   }
   $('#aj-separador').addEventListener('change', (e) => {
@@ -469,6 +548,13 @@
     pintarAjustes(); pintarModo();
   });
   $('#aj-carpeta').addEventListener('click', () => window.om.abrirCarpetaDatos());
+  $('#aj-exp-elegir').addEventListener('click', async () => {
+    const ruta = await window.om.elegirCarpetaExpedientes();
+    if (!ruta) return;
+    estado.datos.ajustes.carpetaExpedientes = ruta;
+    pintarAjustes();
+    aviso('Carpeta de expedientes elegida');
+  });
   $('#aj-respaldo').addEventListener('click', async () => {
     if (await window.om.exportarRespaldo()) aviso('Copia guardada');
   });

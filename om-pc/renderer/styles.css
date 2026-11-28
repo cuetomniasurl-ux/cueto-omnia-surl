@@ -94,6 +94,14 @@ input[type=text], input[type=password], input[type=search], select, textarea {
 .nota.mal { color: #9b1c1c; font-weight: 600; }
 .etq.mal { background: #fde8e8; color: #9b1c1c; }
 
+/* Expedientes */
+.expediente { display: grid; grid-template-columns: 70px 1fr 70px 1fr; gap: 6px 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--linea); background: #f7f9fc; }
+.expediente label { font-size: 12px; color: var(--gris); }
+.expediente input { padding: 4px 7px; font-size: 13px; }
+.expediente .carpeta { grid-column: 1 / -1; font-size: 12px; color: var(--navy); font-family: var(--mono); word-break: break-all; }
+.ruta { font-family: var(--mono); font-size: 12px; background: #f7f9fc; border: 1px solid var(--linea); border-radius: 6px; padding: 7px 10px; flex: 1; min-width: 200px; word-break: break-all; }
+.resultado-exp { margin: 0; font-size: 13px; color: var(--ok); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
 /* Historial */
 .filtros { margin-bottom: 14px; }
 .filtros input { flex: 2; min-width: 240px; }

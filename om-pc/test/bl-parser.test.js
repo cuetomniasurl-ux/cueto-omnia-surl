@@ -152,3 +152,6 @@ assert.strictEqual(BL.aNumero('24.500,00'), 24500);
 assert.strictEqual(BL.aNumero('24,500.00'), 24500);
 assert.strictEqual(BL.aNumero('58.5'), 58.5);
 console.log('OK: set documental');
+assert.strictEqual(BL.analizar('B/L No: MEDUQ8812345\n850 CARTONS  HOUSEHOLD GOODS\nGROSS WEIGHT: 12,300 KGS').descripcion, 'HOUSEHOLD GOODS');
+assert.strictEqual(BL.analizar(muestra).descripcion, 'CANNED TUNA IN OIL'); // con etiqueta, manda la etiqueta
+console.log('OK: descripción tras bultos');

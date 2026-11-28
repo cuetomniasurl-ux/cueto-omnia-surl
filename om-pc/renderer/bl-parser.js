@@ -186,6 +186,12 @@
 
     r.bultos = numero(t, 'PACKAGES|PKGS?|CARTONS|CTNS?|PALLETS|PLTS?|BULTOS|BAGS|SACOS|CAJAS|BOXES|ROLLS|DRUMS|UNITS|PCS');
     r.pesoBruto = numero(t, 'KGS?|KILOS|KILOGRAMS|LBS');
+
+    // Sin etiqueta de descripción: muchas veces la mercancía va tras los bultos ("850 CARTONS HOUSEHOLD GOODS").
+    if (!r.descripcion) {
+      const md = t.match(/\b\d[\d.,]*\s*(?:PACKAGES|PKGS?|CARTONS|CTNS?|PALLETS|PLTS?|BULTOS|BAGS|SACOS|CAJAS|BOXES|ROLLS|DRUMS)\b\s*(?:OF\s+|DE\s+)?([A-Z][A-Z0-9 ,.&()\/-]{3,60})/i);
+      if (md && !/SAID TO CONTAIN|GROSS|WEIGHT|PESO|^STC\b/i.test(md[1])) r.descripcion = limpiar(md[1].split(/ {2,}/)[0]);
+    }
     r.volumen = numero(t, 'CBM|M3|M³|CUBIC METERS');
 
     if (/FREIGHT\s+PREPAID|FLETE\s+PAGADO|\bPREPAID\b/i.test(t)) r.flete = 'PREPAID';
@@ -384,6 +390,16 @@
     return ['Cotejo con el set:', ...notas.map(([k, txt]) => (k === 'ok' ? '✔ ' : '✖ ') + txt)].join('\n');
   }
 
+  // Producto para el nombre del expediente: la descripción del BL, corta.
+  function productoCorto(descripcion) {
+    const d = String(descripcion || '').replace(/\s+/g, ' ').trim()
+      .replace(/^(?:SAID TO CONTAIN|STC)\s*:?\s*/i, '')
+      .replace(/^\d[\d.,]*\s*(?:PACKAGES|PKGS?|CARTONS|CTNS?|PALLETS|BULTOS|BAGS|BOXES)\s*(?:OF\s+)?/i, '')
+      .split(/,|;|\s-\s/)[0]
+      .trim();
+    return d.length > 40 ? d.slice(0, 40).replace(/\s+\S*$/, '') : d;
+  }
+
   function formatear(datos, opciones) {
     const op = Object.assign({ separador: '━━━━━━━━━━━━━━━━━━━━', ocultarVacios: true }, opciones);
     const lineas = [];
@@ -404,7 +420,7 @@
     return ETIQUETAS[0][1].test(t) || (/SHIPPER|CONSIGNEE|EMBARCADOR|CONSIGNATARIO/i.test(t) && new RegExp(RE_CONTENEDOR.source).test(t));
   }
 
-  const api = { analizarSet, formatearCotejo, aNumero, contenedorValido, CAMPOS, analizar, analizarVarios, formatear, formatearVarios, pareceBL };
+  const api = { productoCorto, analizarSet, formatearCotejo, aNumero, contenedorValido, CAMPOS, analizar, analizarVarios, formatear, formatearVarios, pareceBL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OmBL = api;
 })(typeof window !== 'undefined' ? window : globalThis);

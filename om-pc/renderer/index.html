@@ -57,7 +57,8 @@
           <span class="flex"></span>
           <button class="sec peq" id="bl-copiar-todo" disabled>Copiar todo</button>
           <button class="sec peq" id="bl-exportar" disabled>Exportar .txt</button>
-          <button class="pri peq" id="bl-guardar" disabled>Guardar en historial</button>
+          <button class="sec peq" id="bl-guardar" disabled>Guardar en historial</button>
+          <button class="pri peq" id="bl-expediente" disabled>Guardar expediente</button>
         </div>
         <div id="bl-bloques" class="bloques"></div>
       </div>
@@ -83,6 +84,13 @@
         <input id="aj-separador" type="text">
       </label>
       <label class="check"><input type="checkbox" id="aj-vacios"> Ocultar campos vacíos en el extracto</label>
+
+      <h2>Expedientes</h2>
+      <p class="tenue">Cada set se guarda en su propia carpeta: <i>001 - BL … - FAC … - producto - buque viaje</i>, con el número siguiente a los que ya hay. Si llega un set corregido de un BL que ya tiene expediente, se sustituye en su carpeta: los archivos viejos que puso Om van a la Papelera y los que añadiste tú a mano se respetan.</p>
+      <div class="fila">
+        <span id="aj-exp-ruta" class="ruta"></span>
+        <button class="sec" id="aj-exp-elegir">Elegir carpeta</button>
+      </div>
 
       <h2>Chat con IA (opcional)</h2>
       <p class="tenue">Sin clave, Om funciona en modo local y gratis: hace extractos, saludos de WhatsApp y clasificación. Con una clave de Anthropic, el chat piensa y redacta de verdad. Se paga por uso en la cuenta de Anthropic. La clave se guarda cifrada en este PC.</p>

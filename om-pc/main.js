@@ -7,10 +7,12 @@ const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell } = require('ele
 const fs = require('node:fs');
 const path = require('node:path');
 
+const expediente = require('./expediente.js');
+
 const ARCHIVO = () => path.join(app.getPath('userData'), 'om-datos.json');
 
 const VACIO = {
-  ajustes: { separador: '━━━━━━━━━━━━━━━━━━━━', ocultarVacios: true, claveCifrada: '' },
+  ajustes: { separador: '━━━━━━━━━━━━━━━━━━━━', ocultarVacios: true, claveCifrada: '', carpetaExpedientes: '' },
   extractos: [],
   chat: [],
 };
@@ -90,6 +92,74 @@ ipcMain.handle('archivo:guardarTexto', async (e, { nombre, texto, tipo }) => {
 });
 
 ipcMain.handle('carpeta:datos', () => shell.showItemInFolder(ARCHIVO()));
+
+// ---------- Expedientes ----------
+ipcMain.handle('expedientes:elegirCarpeta', async (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Carpeta donde se crean los expedientes',
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  if (r.canceled || !r.filePaths[0]) return '';
+  const d = leer();
+  d.ajustes.carpetaExpedientes = r.filePaths[0];
+  escribir(d);
+  return r.filePaths[0];
+});
+
+// items: [{ bl, factura, producto, buque, viaje, extracto, cotejo }]
+// Si algún BL ya tiene expediente y no se pidió sustituir, no toca nada y devuelve los conflictos.
+ipcMain.handle('expedientes:guardar', async (_e, { items, archivoRuta, textoSet, sustituir }) => {
+  const base = leer().ajustes.carpetaExpedientes;
+  if (!base) return { error: 'Elige primero la carpeta de expedientes en Ajustes.' };
+  try {
+    const conflictos = items
+      .map((it) => ({ bl: it.bl, existente: expediente.buscarPorBL(base, it.bl) }))
+      .filter((c) => c.existente);
+    if (conflictos.length && !sustituir) {
+      return { conflictos: conflictos.map((c) => ({ bl: c.bl, nombre: c.existente.nombre })) };
+    }
+    let original = null;
+    if (archivoRuta && fs.existsSync(archivoRuta) && fs.statSync(archivoRuta).isFile()) original = archivoRuta;
+    const resultados = [];
+    for (const it of items) {
+      const existente = expediente.buscarPorBL(base, it.bl);
+      // Lo viejo se elimina enviándolo a la Papelera de Windows.
+      const r = existente
+        ? await expediente.sustituir(base, existente, it, (f) => shell.trashItem(f))
+        : expediente.crear(base, it);
+      const escritos = [];
+      if (original) {
+        fs.copyFileSync(original, path.join(r.ruta, path.basename(original)));
+        escritos.push(path.basename(original));
+      } else if (textoSet) {
+        const n = 'Set BL ' + expediente.limpiar(it.bl) + '.txt';
+        fs.writeFileSync(path.join(r.ruta, n), textoSet, 'utf8');
+        escritos.push(n);
+      }
+      const resumen = [it.extracto, it.cotejo].filter(Boolean).join('\n\n');
+      const nExt = 'Extracto BL ' + expediente.limpiar(it.bl) + '.txt';
+      fs.writeFileSync(path.join(r.ruta, nExt), resumen + '\n', 'utf8');
+      escritos.push(nExt);
+      expediente.escribirRegistro(r.ruta, escritos, it.bl);
+      resultados.push({
+        bl: it.bl, ruta: r.ruta, nombre: r.nombre, numero: r.numero,
+        sustituido: !!existente, renombrada: !!r.renombrada, eliminados: r.eliminados || [],
+      });
+    }
+    return { ok: true, resultados };
+  } catch (err) {
+    return { error: 'No pude guardar el expediente: ' + err.message };
+  }
+});
+
+ipcMain.handle('expedientes:abrir', async (_e, ruta) => {
+  const base = leer().ajustes.carpetaExpedientes;
+  // Solo se abren carpetas dentro de la de expedientes.
+  if (!base || !ruta || path.relative(base, ruta).startsWith('..') || path.isAbsolute(path.relative(base, ruta))) return false;
+  if (!fs.existsSync(ruta)) return false;
+  return (await shell.openPath(ruta)) === '';
+});
 
 ipcMain.handle('respaldo:exportar', async (e) => {
   const win = BrowserWindow.fromWebContents(e.sender);

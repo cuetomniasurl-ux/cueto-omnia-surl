@@ -11,6 +11,14 @@ Aplicación de escritorio de Om para Beatriz Aguila Cueto.
 | **Historial** | Extractos guardados en el PC, clasificados por línea de negocio, con buscador. Exporta todo a Excel (CSV). |
 | **Ajustes** | Pleca, ocultar campos vacíos, clave de IA (cifrada con Windows), copia de seguridad y recuperación. |
 
+## Novedades 1.3: expedientes
+
+- **Ajustes → Expedientes → Elegir carpeta.** Es la carpeta donde se crean los expedientes.
+- **Extractos → Guardar expediente.** Crea `NNN - BL … - FAC … - producto - buque viaje` con el número siguiente a las carpetas que ya empiezan por número. Respeta las cifras que ya uses (001, 0001…) e ignora las carpetas sin número. Dentro guarda el PDF original del set y `Extracto BL ….txt` con el extracto y el cotejo.
+- La factura y el producto salen del set y se pueden corregir antes de guardar. El nombre de la carpeta se ve en vivo.
+- **Set corregido.** Si el BL ya tiene expediente, Om lo encuentra y pregunta. Al aceptar, sustituye en esa carpeta: los archivos que puso Om antes van a la **Papelera de Windows**, se guardan los nuevos, la carpeta conserva su número y se renombra si cambiaron la factura, el producto o el buque. Los documentos que añadiste tú a mano no se tocan.
+- En Historial, el botón **Exp. NNN** abre la carpeta del expediente.
+
 ## Novedades 1.2
 
 - **Set documental completo.** Pega o suelta el PDF con BL + factura comercial + packing list + certificados (origen, seguro, fitosanitario, sanitario, calidad), aviso de llegada o telex release. Om reconoce cada documento, incluido un BL de varias páginas.
