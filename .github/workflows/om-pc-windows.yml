@@ -1,0 +1,31 @@
+name: Om PC (Windows)
+
+on:
+  push:
+    paths:
+      - 'om-pc/**'
+      - '.github/workflows/om-pc-windows.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: om-pc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: om-pc/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npx electron-builder --win nsis portable --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Om-Windows
+          path: |
+            om-pc/dist/*.exe
+          retention-days: 30

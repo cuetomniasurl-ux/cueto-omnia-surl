@@ -1,0 +1,51 @@
+{
+  "name": "om-pc",
+  "productName": "Om",
+  "version": "1.0.0",
+  "description": "Om, el asistente de Beatriz, en el PC: extractos de BL y chat.",
+  "main": "main.js",
+  "author": "Cueto Omnia SURL",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/bl-parser.test.js",
+    "dist": "electron-builder --win nsis portable"
+  },
+  "build": {
+    "appId": "com.cuetoomnia.om",
+    "productName": "Om",
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**",
+      "build/icon.png",
+      "node_modules/**"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Om",
+      "artifactName": "Om-Instalador-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "Om-Portable-${version}.exe"
+    }
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  }
+}

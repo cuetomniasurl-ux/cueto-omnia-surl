@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; worker-src 'self' blob:; connect-src 'self'">
+<title>Om</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<aside class="lateral">
+  <div class="marca">
+    <img src="../build/icon.png" alt="">
+    <div><b>Om</b><span>Cueto Omnia SURL</span></div>
+  </div>
+  <nav>
+    <button class="nav activo" data-vista="chat"><span class="ico">💬</span>Om</button>
+    <button class="nav" data-vista="extractos"><span class="ico">📄</span>Extractos BL</button>
+    <button class="nav" data-vista="historial"><span class="ico">🗂️</span>Historial</button>
+    <button class="nav" data-vista="ajustes"><span class="ico">⚙️</span>Ajustes</button>
+  </nav>
+  <div class="modo" id="modo"></div>
+</aside>
+
+<main>
+  <!-- CHAT -->
+  <section class="vista activa" id="vista-chat">
+    <header class="cab"><h1>Om</h1><p id="chat-sub"></p><button class="sec peq" id="chat-limpiar">Nueva conversación</button></header>
+    <div class="chat" id="chat-lista"></div>
+    <form class="chat-entrada" id="chat-form">
+      <textarea id="chat-texto" rows="2" placeholder="Escribe a Om… (Enter envía, Mayús+Enter salta línea)"></textarea>
+      <button type="submit" class="pri" id="chat-enviar">Enviar</button>
+    </form>
+  </section>
+
+  <!-- EXTRACTOS -->
+  <section class="vista" id="vista-extractos">
+    <header class="cab"><h1>Extractos de BL</h1><p>Pega el texto del BL o suelta el PDF. Revisa los campos y copia el resultado.</p></header>
+    <div class="extractos">
+      <div class="panel entrada">
+        <div class="soltar" id="soltar">
+          <p><b>Suelta aquí el PDF o TXT del BL</b></p>
+          <p class="tenue">o</p>
+          <label class="sec">Elegir archivo<input type="file" id="archivo" accept=".pdf,.txt" hidden></label>
+        </div>
+        <textarea id="bl-texto" placeholder="…o pega aquí el texto del BL (si hay varios BL, se separan solos)"></textarea>
+        <div class="fila">
+          <label class="campo">Línea de negocio
+            <select id="bl-linea"></select>
+          </label>
+          <button class="pri" id="bl-analizar">Sacar extracto</button>
+        </div>
+        <p class="aviso" id="bl-aviso"></p>
+      </div>
+      <div class="panel salida">
+        <div class="fila barra">
+          <b id="bl-cuenta">Sin extractos todavía</b>
+          <span class="flex"></span>
+          <button class="sec peq" id="bl-copiar-todo" disabled>Copiar todo</button>
+          <button class="sec peq" id="bl-exportar" disabled>Exportar .txt</button>
+          <button class="pri peq" id="bl-guardar" disabled>Guardar en historial</button>
+        </div>
+        <div id="bl-bloques" class="bloques"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HISTORIAL -->
+  <section class="vista" id="vista-historial">
+    <header class="cab"><h1>Historial</h1><p>Extractos guardados en este PC.</p></header>
+    <div class="fila filtros">
+      <input type="search" id="h-buscar" placeholder="Buscar BL, contenedor, consignatario…">
+      <select id="h-linea"><option value="">Todas las líneas</option></select>
+    </div>
+    <div id="h-lista" class="historial"></div>
+  </section>
+
+  <!-- AJUSTES -->
+  <section class="vista" id="vista-ajustes">
+    <header class="cab"><h1>Ajustes</h1></header>
+    <div class="panel ajustes">
+      <h2>Extractos</h2>
+      <label class="campo">Pleca (separador entre bloques)
+        <input id="aj-separador" type="text">
+      </label>
+      <label class="check"><input type="checkbox" id="aj-vacios"> Ocultar campos vacíos en el extracto</label>
+
+      <h2>Chat con IA (opcional)</h2>
+      <p class="tenue">Sin clave, Om funciona en modo local y gratis: hace extractos, saludos de WhatsApp y clasificación. Con una clave de Anthropic, el chat piensa y redacta de verdad. Se paga por uso en la cuenta de Anthropic. La clave se guarda cifrada en este PC.</p>
+      <label class="campo">Clave de API de Anthropic
+        <input id="aj-clave" type="password" placeholder="sk-ant-…" autocomplete="off">
+      </label>
+      <div class="fila">
+        <button class="pri" id="aj-clave-guardar">Guardar clave</button>
+        <button class="sec" id="aj-clave-borrar">Borrar clave</button>
+        <span id="aj-clave-estado" class="tenue"></span>
+      </div>
+
+      <h2>Datos</h2>
+      <p class="tenue">Todo se guarda en este PC. Copia ese archivo para tener un respaldo.</p>
+      <button class="sec" id="aj-carpeta">Abrir carpeta de datos</button>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="bl-parser.js"></script>
+<script type="module" src="pdf-texto.mjs"></script>
+<script src="app.js"></script>
+</body>
+</html>
