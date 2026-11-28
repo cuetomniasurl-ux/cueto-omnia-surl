@@ -84,6 +84,16 @@ input[type=text], input[type=password], input[type=search], select, textarea {
 .campos input.vacio-campo { background: var(--alerta-bg); border-color: #f1d3a5; }
 .vista-previa { margin: 0; padding: 12px; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; background: #fcfdff; }
 
+/* Set y cotejo */
+.set-resumen { font-size: 12.5px; color: var(--navy); background: #eef3f8; border-radius: 8px; padding: 8px 12px; }
+.cotejo { padding: 8px 12px 10px; border-bottom: 1px solid var(--linea); background: #fffdf8; }
+.cotejo-cab { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.cotejo-cab b { color: var(--navy); font-size: 13px; }
+.nota { font-size: 12.5px; padding: 2px 0; }
+.nota.ok { color: var(--ok); }
+.nota.mal { color: #9b1c1c; font-weight: 600; }
+.etq.mal { background: #fde8e8; color: #9b1c1c; }
+
 /* Historial */
 .filtros { margin-bottom: 14px; }
 .filtros input { flex: 2; min-width: 240px; }

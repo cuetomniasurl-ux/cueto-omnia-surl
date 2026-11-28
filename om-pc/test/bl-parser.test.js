@@ -102,3 +102,53 @@ assert.strictEqual(tb.buque, 'ZIM ROTTERDAM');
 assert.strictEqual(tb.viaje, '77E');
 assert.strictEqual(tb.naviera, 'ZIM');
 console.log('OK: tabla en columnas');
+
+// ---- Set documental completo ----
+const set = muestra + `
+COMMERCIAL INVOICE
+INVOICE NO: SF-2026-118
+B/L NO: MAEU245678901
+CONTAINER: MSKU1234565
+1,200 CARTONS CANNED TUNA
+GROSS WEIGHT: 24,500.00 KGS
+TOTAL AMOUNT CFR MARIEL USD 86,400.00
+PACKING LIST
+CONTAINER: MSKU1234565  MSKU1234560
+1,180 CARTONS
+GROSS WEIGHT 24.180,00 KG
+CERTIFICATE OF ORIGIN
+EXPORTER: SHANDONG FOODS CO., LTD
+GOODS: CANNED TUNA`;
+const rs = BL.analizarSet(set);
+console.log(rs.documentos.map((d) => d.nombre + (d.datos.numero ? ' ' + d.datos.numero : '')).join(' | '));
+assert.deepStrictEqual(rs.documentos.map((d) => d.tipo), ['bl', 'factura', 'packing', 'origen']);
+assert.strictEqual(rs.bls.length, 1);
+const b0 = rs.bls[0];
+// El extracto sale solo del BL: los datos del packing no lo contaminan.
+assert.strictEqual(b0.datos.bl, 'MAEU245678901');
+assert.strictEqual(b0.datos.naviera, 'MAERSK');
+assert.strictEqual(b0.datos.pesoBruto, '24,500.00 KGS');
+assert.strictEqual(b0.datos.contenedores, 'MSKU1234565 (40HC)');
+assert.strictEqual(rs.documentos[1].datos.numero, 'SF-2026-118');
+assert.strictEqual(rs.documentos[1].datos.total, 'USD 86,400.00');
+const cot = BL.formatearCotejo(b0.notas);
+console.log(cot);
+assert.match(cot, /✔ Factura comercial SF-2026-118: contenedores cuadran/);
+assert.match(cot, /✔ Factura comercial SF-2026-118: peso bruto cuadra/);
+assert.match(cot, /✔ Factura comercial SF-2026-118: bultos cuadran/);
+assert.match(cot, /✖ Lista de empaque: trae MSKU1234560, que no está en el BL MAEU245678901/);
+assert.match(cot, /✖ Lista de empaque: peso bruto 24\.180 kg/);
+assert.match(cot, /✖ Lista de empaque: 1\.180 bultos; el BL MAEU245678901 dice 1,200 CARTONS/);
+// Un BL suelto sigue funcionando igual.
+assert.strictEqual(BL.analizarSet(muestra).bls[0].datos.bl, 'MAEU245678901');
+assert.strictEqual(BL.analizarSet(esp).bls[0].datos.bl, 'CMDU7788990');
+// Páginas de PDF (\f) con BL de 2 páginas.
+const pdfSet = 'BILL OF LADING\nB/L No: ZIMUSNH1234567\nCONTAINER: ZIMU1234561\f\nGROSS WEIGHT: 9,000 KGS\f\nPACKING LIST\nCONTAINER ZIMU1234561\nGROSS WEIGHT 9,000 KGS';
+const rp = BL.analizarSet(pdfSet);
+assert.deepStrictEqual(rp.documentos.map((d) => [d.tipo, d.paginas]), [['bl', 2], ['packing', 1]]);
+assert.strictEqual(rp.bls[0].datos.pesoBruto, '9,000 KGS');
+assert.ok(rp.bls[0].notas.every(([k]) => k === 'ok'));
+assert.strictEqual(BL.aNumero('24.500,00'), 24500);
+assert.strictEqual(BL.aNumero('24,500.00'), 24500);
+assert.strictEqual(BL.aNumero('58.5'), 58.5);
+console.log('OK: set documental');

@@ -11,6 +11,13 @@ Aplicación de escritorio de Om para Beatriz Aguila Cueto.
 | **Historial** | Extractos guardados en el PC, clasificados por línea de negocio, con buscador. Exporta todo a Excel (CSV). |
 | **Ajustes** | Pleca, ocultar campos vacíos, clave de IA (cifrada con Windows), copia de seguridad y recuperación. |
 
+## Novedades 1.2
+
+- **Set documental completo.** Pega o suelta el PDF con BL + factura comercial + packing list + certificados (origen, seguro, fitosanitario, sanitario, calidad), aviso de llegada o telex release. Om reconoce cada documento, incluido un BL de varias páginas.
+- **El BL manda.** El extracto sale solo del BL. El resto se coteja contra él: contenedores, peso bruto, bultos y número de BL citado. Cada discrepancia cita el BL: `✖ Lista de empaque: 860 bultos; el BL MEDUQ8812345 dice 850 CARTONS.`
+- De la factura saca también el número, el total y el Incoterm.
+- Historial: marca los BL con discrepancias. La exportación a Excel trae la columna "Discrepancias del set".
+
 ## Novedades 1.1
 
 - El lector entiende BL en tabla: etiquetas en una fila (`SHIPPER   CONSIGNEE`) y valores en columnas debajo.

@@ -107,7 +107,8 @@
       cont.replaceChildren(el('div', { class: 'vacio', text: 'Aquí saldrá un bloque por cada BL, listo para copiar.' }));
       return;
     }
-    cont.replaceChildren(...estado.actuales.map((a, i) => {
+    const resumen = resumenSet();
+    cont.replaceChildren(...(resumen ? [el('div', { class: 'set-resumen', text: resumen })] : []), ...estado.actuales.map((a, i) => {
       const previa = el('pre', { class: 'vista-previa' });
       const refrescar = () => { previa.textContent = window.OmBL.formatear(a.datos, opcionesFormato()); };
       const campos = el('div', { class: 'campos' });
@@ -133,14 +134,34 @@
         el('button', { class: 'sec peq', text: 'Quitar', onclick: () => { estado.actuales.splice(i, 1); pintarExtractos(); } }),
       ]);
       refrescar();
-      return el('div', { class: 'bloque' }, [cab, el('div', { class: 'bloque-cuerpo' }, [campos, previa])]);
+      const notas = a.notas || [];
+      const cotejo = notas.length ? el('div', { class: 'cotejo' }, [
+        el('div', { class: 'cotejo-cab' }, [
+          el('b', { text: 'Cotejo con el set' }),
+          el('span', { class: 'tenue', text: notas.filter(([k]) => k === 'mal').length ? ' · ' + notas.filter(([k]) => k === 'mal').length + ' discrepancia(s)' : ' · todo cuadra' }),
+          el('span', { class: 'flex' }),
+          el('button', { class: 'sec peq', text: 'Copiar cotejo', onclick: () => copiar(window.OmBL.formatearCotejo(notas)) }),
+        ]),
+        ...notas.map(([k, t]) => el('div', { class: 'nota ' + k, text: (k === 'ok' ? '✔ ' : '✖ ') + t })),
+      ]) : null;
+      return el('div', { class: 'bloque' }, [cab, cotejo, el('div', { class: 'bloque-cuerpo' }, [campos, previa])]);
     }));
   }
 
+  // Analiza un BL suelto o un set completo. Devuelve los BL (con su cotejo)
+  // y deja en estado.documentos qué documentos trae el set.
   function analizarTexto(texto, linea) {
-    const lista = window.OmBL.analizarVarios(texto);
-    const conDatos = lista.filter((d) => Object.values(d).some((v) => v));
-    return conDatos.map((datos) => ({ datos, linea }));
+    const r = window.OmBL.analizarSet(texto);
+    estado.documentos = r.documentos;
+    return r.bls
+      .filter((b) => Object.values(b.datos).some((v) => v))
+      .map((b) => ({ datos: b.datos, notas: b.notas, linea }));
+  }
+
+  function resumenSet() {
+    const docs = estado.documentos || [];
+    if (docs.length < 2) return '';
+    return 'Set: ' + docs.map((d) => d.nombre + (d.datos.numero ? ' ' + d.datos.numero : '') + (d.paginas > 1 ? ' (' + d.paginas + ' págs.)' : '')).join(' · ');
   }
 
   function sacarExtracto() {
@@ -189,11 +210,12 @@
       const existente = lista.find((x) => x.datos.bl.toUpperCase() === bl);
       if (existente) {
         existente.datos = { ...a.datos };
+        existente.notas = a.notas || existente.notas || [];
         existente.linea = a.linea;
         existente.actualizado = Date.now();
         actualizados++;
       } else {
-        lista.unshift({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), creado: Date.now(), linea: a.linea, datos: { ...a.datos } });
+        lista.unshift({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), creado: Date.now(), linea: a.linea, datos: { ...a.datos }, notas: a.notas || [] });
         nuevos++;
       }
     });
@@ -240,9 +262,10 @@
         el('div', { text: [x.datos.naviera, x.datos.contenedores, x.datos.consignatario].filter(Boolean).join(' · ') || '—' }),
         el('div', { text: fecha(x.actualizado || x.creado) }),
       ]),
+      (x.notas || []).some(([k]) => k === 'mal') ? el('span', { class: 'etq mal', text: '✖ ' + x.notas.filter(([k]) => k === 'mal').length + ' discrepancia(s)' }) : null,
       el('span', { class: 'etq', text: x.linea }),
       el('button', { class: 'sec peq', text: 'Copiar', onclick: () => copiar(window.OmBL.formatear(x.datos, opcionesFormato())) }),
-      el('button', { class: 'sec peq', text: 'Abrir', onclick: () => { estado.actuales = [{ datos: { ...x.datos }, linea: x.linea }]; pintarExtractos(); irA('extractos'); } }),
+      el('button', { class: 'sec peq', text: 'Abrir', onclick: () => { estado.actuales = [{ datos: { ...x.datos }, linea: x.linea, notas: x.notas || [] }]; estado.documentos = []; pintarExtractos(); irA('extractos'); } }),
       el('button', { class: 'sec peq', text: 'Borrar', onclick: () => {
         if (!confirm('¿Borrar el extracto del BL ' + x.datos.bl + '?')) return;
         estado.datos.extractos = estado.datos.extractos.filter((y) => y.id !== x.id);
@@ -254,9 +277,10 @@
   function csvHistorial() {
     // Separador ";" y BOM para que Excel en español lo abra con tildes y columnas bien.
     const celda = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-    const cab = ['Línea', 'Guardado', ...window.OmBL.CAMPOS.map(([, e]) => e)];
+    const cab = ['Línea', 'Guardado', ...window.OmBL.CAMPOS.map(([, e]) => e), 'Discrepancias del set'];
     const filas = estado.datos.extractos.map((x) => [
       x.linea, fecha(x.actualizado || x.creado), ...window.OmBL.CAMPOS.map(([k]) => x.datos[k]),
+      (x.notas || []).filter(([k]) => k === 'mal').map(([, t]) => t).join(' | '),
     ]);
     return '\ufeff' + [cab, ...filas].map((f) => f.map(celda).join(';')).join('\r\n');
   }
@@ -299,7 +323,7 @@
   const AYUDA = [
     'Esto hago en modo local:',
     '',
-    '• Pegas un BL (o varios) → te doy el extracto por plecas y lo clasificas en su línea.',
+    '• Pegas un BL o el set completo (BL, factura, packing list, certificados…) → extracto por plecas del BL y cotejo del resto contra el BL.',
     '• "whatsapp a Pedro: el contenedor llega el lunes" → mensaje listo con el saludo correcto.',
     '• "líneas" → las 5 líneas de negocio.',
     '',
@@ -314,6 +338,8 @@
       const lista = analizarTexto(t, LINEAS[0]);
       if (lista.length) {
         const extracto = lista.map((a) => window.OmBL.formatear(a.datos, opcionesFormato())).join('\n\n');
+        const resumen = resumenSet();
+        const cotejos = lista.map((a) => window.OmBL.formatearCotejo(a.notas || [])).filter(Boolean).join('\n\n');
         const botones = LINEAS.map((l) => el('button', { class: 'sec', text: l, onclick: (ev) => {
           lista.forEach((a) => { a.linea = l; });
           estado.actuales = lista;
@@ -325,7 +351,7 @@
         const sinBL = lista.some((a) => !a.datos.bl);
         return {
           texto: (sinBL ? 'Ojo: no veo el número de BL. Revísalo en Extractos antes de guardar.\n\n' : '') +
-            extracto + '\n\n¿A qué línea pertenece?',
+            (resumen ? resumen + '\n\n' : '') + extracto + (cotejos ? '\n\n' + cotejos : '') + '\n\n¿A qué línea pertenece?',
           copiable: extracto,
           extras: sinBL ? [] : botones,
         };

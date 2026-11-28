@@ -34,15 +34,15 @@
 
   <!-- EXTRACTOS -->
   <section class="vista" id="vista-extractos">
-    <header class="cab"><h1>Extractos de BL</h1><p>Pega el texto del BL o suelta el PDF. Revisa los campos y copia el resultado.</p></header>
+    <header class="cab"><h1>Extractos de BL</h1><p>Pega o suelta el BL o el set completo (factura, packing list, certificados…). El extracto sale del BL y el resto se coteja contra él.</p></header>
     <div class="extractos">
       <div class="panel entrada">
         <div class="soltar" id="soltar">
-          <p><b>Suelta aquí el PDF o TXT del BL</b></p>
+          <p><b>Suelta aquí el PDF del BL o del set completo</b></p>
           <p class="tenue">o</p>
           <label class="sec">Elegir archivo<input type="file" id="archivo" accept=".pdf,.txt" hidden></label>
         </div>
-        <textarea id="bl-texto" placeholder="…o pega aquí el texto del BL (si hay varios BL, se separan solos)"></textarea>
+        <textarea id="bl-texto" placeholder="…o pega aquí el texto del BL o del set completo. Si hay varios BL, se separan solos."></textarea>
         <div class="fila">
           <label class="campo">Línea de negocio
             <select id="bl-linea"></select>

@@ -144,6 +144,8 @@ Naviera: ...
 ━━━━━━━━━━━━━━━━━━━━
 Si un dato no aparece en el documento, no lo inventes: omítelo o márcalo como pendiente.
 
+Si te pasan el set completo (BL, factura comercial, packing list, certificados…), el extracto sale solo del BL. Después coteja el resto contra el BL (contenedores, bultos, peso bruto, número de BL citado, descripción) y lista cada discrepancia así: "✖ Documento: dato que trae; el BL [número] dice [dato]". Lo que cuadre, en una línea con ✔.
+
 Cada asunto nuevo se clasifica preguntando a qué línea pertenece: Onbazar–Importaciones, Cueto Omnia SURL, Plataforma Gyps Escambray, FARMASI o Escambray - Pixel.
 
 Mensajes de WhatsApp en nombre de Beatriz: empiezan "Buenos días [Nombre]" o "Buenas tardes [Nombre]", sin presentarse.
