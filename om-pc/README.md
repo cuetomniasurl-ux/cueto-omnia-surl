@@ -11,6 +11,10 @@ Aplicación de escritorio de Om para Beatriz Aguila Cueto.
 | **Historial** | Extractos guardados en el PC, clasificados por línea de negocio, con buscador. Exporta todo a Excel (CSV). |
 | **Ajustes** | Pleca, ocultar campos vacíos, clave de IA (cifrada con Windows), copia de seguridad y recuperación. |
 
+## Novedades 2.3: dos instrucciones para Claude
+
+- Ajustes → Importar desde Claude: **📋 Instrucción carga inicial (una vez)**, con todo lo ya hecho (BL con CIF, deudas pendientes y contenedores), y **📋 Instrucción seguimiento**, solo con los BL y bookings en seguimiento para el calendario. Las dos se importan con el mismo botón.
+
 ## Novedades 2.2: importar lo ya hecho y datos protegidos
 
 - **Los datos se mantienen entre versiones.** Viven en `%APPDATA%\Om` (no en la carpeta del programa). Instalar una versión encima no los toca y desinstalar tampoco los borra.
