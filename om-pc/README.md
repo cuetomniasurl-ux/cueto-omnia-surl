@@ -11,7 +11,7 @@ Aplicación de escritorio de Om para Beatriz Aguila Cueto.
 | **Historial** | Extractos guardados en el PC, clasificados por línea de negocio, con buscador. Exporta todo a Excel (CSV). |
 | **Ajustes** | Pleca, ocultar campos vacíos, clave de IA (cifrada con Windows), copia de seguridad y recuperación. |
 
-## Cambios pendientes de la próxima versión
+## Novedades 2.5: reportes en PDF
 
 - **📄 PDF en cada sección** (Extractos, Historial, Contenedores, Cuentas por pagar y Calendario). El reporte sale con lo que se ve en pantalla, filtros incluidos, y lleva logo, fecha, totales y estados en color. Se elige dónde guardarlo y se abre al terminar.
 
