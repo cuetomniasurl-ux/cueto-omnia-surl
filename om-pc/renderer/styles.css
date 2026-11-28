@@ -263,6 +263,9 @@ input.cliente.falta { background: var(--alerta-bg); border-color: #f1d3a5; }
 #bk-panel summary { cursor: pointer; }
 @media (max-width: 1100px) { .cal-cuerpo { grid-template-columns: 1fr; } .bk-form { grid-template-columns: 1fr 1fr; } }
 
+.im-resumen { margin-top: 10px; }
+#im-texto { font-family: var(--mono); font-size: 12px; }
+
 /* Historial */
 .filtros { margin-bottom: 14px; }
 .filtros input { flex: 2; min-width: 240px; }

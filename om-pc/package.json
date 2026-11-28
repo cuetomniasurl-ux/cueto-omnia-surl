@@ -9,7 +9,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node test/bl-parser.test.js && node test/expediente.test.js && node test/comprimidos.test.js && node test/cuentas.test.js && node test/contenedores.test.js && node test/calendario.test.js",
+    "test": "node test/bl-parser.test.js && node test/expediente.test.js && node test/comprimidos.test.js && node test/cuentas.test.js && node test/contenedores.test.js && node test/calendario.test.js && node test/importar.test.js",
     "dist": "electron-builder --win nsis portable"
   },
   "build": {

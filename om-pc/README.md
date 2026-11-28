@@ -11,6 +11,15 @@ Aplicación de escritorio de Om para Beatriz Aguila Cueto.
 | **Historial** | Extractos guardados en el PC, clasificados por línea de negocio, con buscador. Exporta todo a Excel (CSV). |
 | **Ajustes** | Pleca, ocultar campos vacíos, clave de IA (cifrada con Windows), copia de seguridad y recuperación. |
 
+## Cambios pendientes de la próxima versión
+
+- **Ajustes → Importar lo ya hecho (paquete de Claude).**
+  - **📋 Copiar instrucción para Claude** da el formato exacto (`om-paquete-1`). Claude devuelve un JSON con BL (cliente, buque, booking, CIF, expediente…), bookings, deudas (saldos iniciales y otras cuentas), pagos y contenedores con sus pasos.
+  - Se elige el archivo o se pega el texto. **Revisar paquete** enseña el resumen y **Confirmar e importar** lo carga.
+  - Nunca pisa lo que ya hay: los BL existentes solo rellenan lo vacío. Deudas y pagos no se duplican, así que importar el mismo paquete dos veces no cambia nada.
+  - Antes de importar guarda una copia de seguridad automática en la carpeta de datos (`copias/`).
+  - Rechaza la plantilla de la instrucción si se pega por error.
+
 ## Novedades 2.1: Actualizar desde el artefacto de Claude
 
 - **⟳ Actualizar en el Calendario lee el artefacto del seguimiento de Claude.** En **Ajustes → Archivo del seguimiento** se elige una vez el archivo (por ejemplo, el de la carpeta temp de Onbazar). Om busca dentro el bloque `<pre id="parte-om" hidden>` con el parte por plecas y lo aplica. Si el archivo no ha cambiado, avisa "sin novedades". Om solo lee ese archivo, nunca lo modifica.

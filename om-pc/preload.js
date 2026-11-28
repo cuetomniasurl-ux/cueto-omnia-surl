@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('om', {
   guardarTexto: (nombre, texto, tipo) => ipcRenderer.invoke('archivo:guardarTexto', { nombre, texto, tipo }),
   exportarRespaldo: () => ipcRenderer.invoke('respaldo:exportar'),
   importarRespaldo: () => ipcRenderer.invoke('respaldo:importar'),
+  respaldoAutomatico: (motivo) => ipcRenderer.invoke('respaldo:automatico', motivo),
   rutaDeArchivo: (archivo) => { try { return webUtils.getPathForFile(archivo) || ''; } catch { return ''; } },
   descomprimir: (ruta) => ipcRenderer.invoke('archivo:descomprimir', ruta),
   elegirCarpetaExpedientes: () => ipcRenderer.invoke('expedientes:elegirCarpeta'),

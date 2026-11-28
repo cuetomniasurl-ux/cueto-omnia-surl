@@ -763,6 +763,48 @@
   });
   $('#aj-carpeta').addEventListener('click', () => window.om.abrirCarpetaDatos());
 
+  // ---------- importar lo ya hecho (paquete de Claude) ----------
+  let planImport = null;
+  $('#im-instruccion').addEventListener('click', () => copiar(window.OmImportar.instruccion()));
+  $('#im-archivo').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (f) { $('#im-texto').value = await f.text(); revisarPaquete(); }
+  });
+  function revisarPaquete() {
+    const av = $('#im-aviso');
+    av.textContent = '';
+    $('#im-resumen').hidden = true;
+    planImport = null;
+    try {
+      const p = window.OmImportar.leer($('#im-texto').value);
+      const d = estado.datos;
+      planImport = window.OmImportar.planificar({
+        extractos: d.extractos, bookings: d.bookings, deudas: d.deudas, pagos: d.pagos, contenedores: d.contenedores, clientes: d.ajustes.clientes || [],
+      }, p);
+      $('#im-resumen-texto').textContent = 'Paquete de Claude' + (p.generado ? ' (' + p.generado + ')' : '') + ':\n\n' + window.OmImportar.resumenTexto(planImport.resumen);
+      $('#im-resumen').hidden = false;
+    } catch (err) {
+      av.textContent = err.message;
+    }
+  }
+  $('#im-revisar').addEventListener('click', revisarPaquete);
+  $('#im-cancelar').addEventListener('click', () => { planImport = null; $('#im-resumen').hidden = true; });
+  $('#im-confirmar').addEventListener('click', async () => {
+    if (!planImport) return;
+    const copia = await window.om.respaldoAutomatico('antes-de-importar');
+    const n = planImport.datos;
+    Object.assign(estado.datos, { extractos: n.extractos, bookings: n.bookings, deudas: n.deudas, pagos: n.pagos, contenedores: n.contenedores });
+    estado.datos.ajustes.clientes = n.clientes;
+    await guardar({ extractos: n.extractos, bookings: n.bookings, deudas: n.deudas, pagos: n.pagos, contenedores: n.contenedores, ajustes: { clientes: n.clientes } });
+    const r = planImport.resumen;
+    planImport = null;
+    $('#im-resumen').hidden = true;
+    $('#im-texto').value = '';
+    $('#im-aviso').textContent = '✔ Importado: ' + r.bls.nuevos + ' BL, ' + r.bookings.nuevos + ' bookings, ' + r.deudas.nuevas + ' deudas, ' + r.pagos.nuevos + ' pagos, ' + r.contenedores.nuevos + ' contenedores. Copia de seguridad previa: ' + copia;
+    pintarListaClientes();
+    aviso('Paquete importado');
+  });
+
   // ---------- clientes (Ajustes) ----------
   function guardarListaClientes(lista) {
     estado.datos.ajustes.clientes = [...new Set(lista.map((c) => c.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));

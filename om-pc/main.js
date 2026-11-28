@@ -248,6 +248,19 @@ ipcMain.handle('respaldo:exportar', async (e) => {
   return true;
 });
 
+// Copia automática antes de importar un paquete (en la carpeta de datos de Om).
+ipcMain.handle('respaldo:automatico', (_e, motivo) => {
+  const d = leer();
+  delete d.ajustes.claveCifrada;
+  delete d.ajustes.accesos;
+  const carpeta = path.join(app.getPath('userData'), 'copias');
+  fs.mkdirSync(carpeta, { recursive: true });
+  const sello = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+  const ruta = path.join(carpeta, 'Om-copia-' + sello + '-' + String(motivo || 'auto').replace(/[^a-z0-9-]/gi, '') + '.json');
+  fs.writeFileSync(ruta, JSON.stringify(d, null, 2), 'utf8');
+  return ruta;
+});
+
 ipcMain.handle('respaldo:importar', async (e) => {
   const win = BrowserWindow.fromWebContents(e.sender);
   const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [FILTROS.json] });

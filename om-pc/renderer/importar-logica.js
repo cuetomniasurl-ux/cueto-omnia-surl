@@ -1,0 +1,237 @@
+/* Om — importar lo ya hecho desde un "paquete" que prepara Claude a partir de los artefactos de Beatriz.
+ * Formato: JSON con "formato": "om-paquete-1". Se fusiona sin pisar lo que ya hay en la app:
+ * los BL existentes solo rellenan campos vacíos; nada se duplica.
+ * Funciona en el navegador (window.OmImportar) y en Node (pruebas).
+ */
+(function (root) {
+  'use strict';
+
+  const FORMATO = 'om-paquete-1';
+  const up = (s) => String(s == null ? '' : s).trim().toUpperCase();
+  const txt = (s) => (s == null ? '' : String(s).trim());
+  const num = (v) => {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+    const s = String(v == null ? '' : v).replace(/[^\d.,-]/g, '');
+    if (!s) return null;
+    const ult = Math.max(s.lastIndexOf('.'), s.lastIndexOf(','));
+    let n = s;
+    if (s.includes('.') && s.includes(',')) n = s.slice(0, ult).replace(/[.,]/g, '') + '.' + s.slice(ult + 1);
+    else if (ult >= 0 && s.length - ult - 1 === 3) n = s.replace(/[.,]/g, '');
+    else n = s.replace(',', '.');
+    const x = parseFloat(n);
+    return Number.isFinite(x) ? x : null;
+  };
+  const moneda = (m) => (/EUR|€/i.test(String(m || '')) ? 'EUR' : 'USD');
+  // Fechas: "2026-11-25T20:30", "2026-11-25", "25/11/2026 20:30" → "AAAA-MM-DDTHH:MM" (o "AAAA-MM-DD" si es solo día).
+  function fecha(v, soloDia) {
+    const t = txt(v);
+    if (!t || /^(—|-|no consta|null)$/i.test(t)) return '';
+    let m = t.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{1,2}):(\d{2}))?/);
+    let r = m ? [m[1], m[2], m[3], m[4], m[5]] : null;
+    if (!r) { m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/); if (m) r = [m[3], m[2].padStart(2, '0'), m[1].padStart(2, '0'), m[4], m[5]]; }
+    if (!r) return '';
+    const dia = r[0] + '-' + r[1] + '-' + r[2];
+    return soloDia ? dia : dia + 'T' + String(r[3] || '00').padStart(2, '0') + ':' + (r[4] || '00');
+  }
+
+  // Quita ```json … ``` y texto alrededor; devuelve el objeto o lanza un error claro.
+  function leer(texto) {
+    let t = String(texto || '').trim();
+    const cerca = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (cerca) t = cerca[1].trim();
+    const ini = t.indexOf('{');
+    const fin = t.lastIndexOf('}');
+    if (ini < 0 || fin < ini) throw new Error('No encuentro el paquete: debe ser un bloque JSON que empiece por { y termine por }.');
+    let p;
+    try { p = JSON.parse(t.slice(ini, fin + 1)); } catch (e) { throw new Error('El paquete no es un JSON válido (' + e.message + '). Pídele a Claude que lo revise.'); }
+    if (p.formato !== FORMATO) throw new Error('El paquete no es del formato de Om («' + FORMATO + '»).');
+    if (/AAAA-MM-DD/.test(String(p.generado || ''))) throw new Error('Eso es la plantilla de la instrucción, no el paquete de Claude. Pega lo que te devuelva Claude.');
+    return p;
+  }
+
+  const CAMPOS_BL = ['naviera', 'buque', 'viaje', 'embarcador', 'consignatario', 'notificar', 'puertoCarga', 'puertoDescarga', 'lugarEntrega',
+    'contenedores', 'precintos', 'bultos', 'descripcion', 'pesoBruto', 'volumen', 'flete', 'fechaEmbarque', 'emision', 'booking'];
+
+  // Calcula qué se añade y qué se completa, sin tocar los datos. Devuelve el resultado listo para guardar.
+  function planificar(actual, paquete, ahoraMs) {
+    const ya = ahoraMs || Date.now();
+    const d = {
+      extractos: (actual.extractos || []).map((x) => ({ ...x, datos: { ...x.datos } })),
+      bookings: (actual.bookings || []).map((b) => ({ ...b })),
+      deudas: [...(actual.deudas || [])],
+      pagos: [...(actual.pagos || [])],
+      contenedores: (actual.contenedores || []).map((c) => ({ ...c, pasos: { ...(c.pasos || {}) }, cambios: [...(c.cambios || [])] })),
+      clientes: [...(actual.clientes || [])],
+    };
+    const r = { bls: { nuevos: 0, completados: 0 }, bookings: { nuevos: 0, completados: 0 }, deudas: { nuevas: 0, repetidas: 0 }, pagos: { nuevos: 0, repetidos: 0 }, contenedores: { nuevos: 0, completados: 0 }, avisos: [] };
+    let sec = 0;
+    const id = (pre) => pre + '-IMP-' + ya.toString(36) + '-' + (sec++).toString(36);
+
+    // BL
+    for (const b of paquete.bls || []) {
+      const bl = up(b.bl);
+      if (!bl) { r.avisos.push('Un BL sin número se ignoró.'); continue; }
+      let x = d.extractos.find((e) => up(e.datos.bl) === bl);
+      const datos = { bl };
+      for (const k of CAMPOS_BL) if (txt(b[k])) datos[k] = k === 'booking' ? up(b[k]) : txt(b[k]);
+      const cif = b.cif && num(b.cif.valor) ? { valor: num(b.cif.valor), moneda: moneda(b.cif.moneda), pct: num(b.cif.pct) != null ? num(b.cif.pct) : 6, fuente: txt(b.factura) } : null;
+      if (!x) {
+        x = { id: id('BL'), creado: ya, importado: true, cliente: txt(b.cliente), datos, notas: [], cif: cif || { valor: null, moneda: 'USD', pct: 6 } };
+        if (b.expediente && (b.expediente.numero || b.expediente.nombre)) x.expediente = { numero: txt(b.expediente.numero), nombre: txt(b.expediente.nombre), ruta: txt(b.expediente.ruta) };
+        d.extractos.push(x);
+        r.bls.nuevos++;
+      } else {
+        let cambio = false;
+        for (const [k, v] of Object.entries(datos)) if (!txt(x.datos[k]) && v) { x.datos[k] = v; cambio = true; }
+        if (!txt(x.cliente) && txt(b.cliente)) { x.cliente = txt(b.cliente); cambio = true; }
+        if (cif && !(x.cif && x.cif.valor)) { x.cif = cif; cambio = true; }
+        if (cambio) { x.actualizado = ya; r.bls.completados++; }
+      }
+      if (txt(b.cliente) && !d.clientes.includes(txt(b.cliente))) d.clientes.push(txt(b.cliente));
+    }
+
+    // Bookings
+    for (const b of paquete.bookings || []) {
+      const numero = up(b.numero);
+      if (!numero) continue;
+      const x = d.bookings.find((y) => up(y.numero) === numero);
+      const campos = { naviera: up(b.naviera), cliente: txt(b.cliente), producto: txt(b.producto), buque: up(b.buque), viaje: up(b.viaje), bl: up(b.bl), estado: txt(b.estado) };
+      if (!x) { d.bookings.push({ numero, ...campos, creado: ya, cambios: [], importado: true }); r.bookings.nuevos++; continue; }
+      let cambio = false;
+      for (const [k, v] of Object.entries(campos)) if (!txt(x[k]) && v) { x[k] = v; cambio = true; }
+      if (cambio) r.bookings.completados++;
+    }
+
+    // Deudas (saldos iniciales de BL y otras cuentas). Repetida = mismo tipo, BL/concepto, importe y moneda.
+    for (const e of paquete.deudas || []) {
+      const tipo = e.tipo === 'otra' ? 'otra' : 'bl';
+      const importe = num(e.importe);
+      if (!importe || importe <= 0) { r.avisos.push('Deuda sin importe válido ignorada (' + (e.bl || e.concepto || '?') + ').'); continue; }
+      if (tipo === 'bl' && !up(e.bl)) { r.avisos.push('Saldo inicial sin BL ignorado.'); continue; }
+      const mon = moneda(e.moneda);
+      const igual = (x) => x.tipo === tipo && x.moneda === mon && Math.abs(Number(x.importe) - importe) < 0.005 &&
+        (tipo === 'bl' ? up(x.bl) === up(e.bl) : up(x.concepto) === up(e.concepto) && up(x.factura) === up(e.factura));
+      if (d.deudas.some(igual)) { r.deudas.repetidas++; continue; }
+      if (tipo === 'bl' && d.deudas.some((x) => x.tipo === 'bl' && up(x.bl) === up(e.bl))) {
+        r.avisos.push('El BL ' + up(e.bl) + ' ya tenía saldo inicial: se mantiene el de la app.');
+        continue;
+      }
+      const f = fecha(e.fecha, true);
+      d.deudas.push({
+        id: id('DEUDA'), tipo, importe, moneda: mon, creado: f ? new Date(f + 'T12:00').getTime() : ya, importado: true,
+        ...(tipo === 'bl'
+          ? { bl: up(e.bl), concepto: txt(e.concepto) || 'Saldo inicial', cliente: txt(e.cliente), cif: num(e.cif) }
+          : { concepto: txt(e.concepto) || 'Cuenta por pagar', acreedor: txt(e.acreedor), factura: txt(e.factura), fecha: f }),
+      });
+      r.deudas.nuevas++;
+    }
+
+    // Pagos. Repetido = misma referencia (o misma fecha + importe sin referencia).
+    for (const p of paquete.pagos || []) {
+      const importe = num(p.importe);
+      if (!importe || importe <= 0) { r.avisos.push('Pago sin importe válido ignorado.'); continue; }
+      const mon = moneda(p.moneda);
+      const f = fecha(p.fecha, true);
+      const ref = txt(p.referencia);
+      const repetido = d.pagos.some((x) => (ref && up(x.referencia) === up(ref)) || (!ref && x.fecha === f && Math.abs(x.importe - importe) < 0.005));
+      if (repetido) { r.pagos.repetidos++; continue; }
+      // Aplicaciones: a BL (por número) o a otra cuenta (por concepto).
+      const aplicaciones = [];
+      for (const a of p.aplicaciones || []) {
+        const imp = num(a.importe);
+        if (!imp) continue;
+        if (a.bl) { aplicaciones.push({ bl: up(a.bl), importe: imp }); continue; }
+        const deuda = d.deudas.find((x) => x.tipo === 'otra' && up(x.concepto) === up(a.concepto));
+        if (deuda) aplicaciones.push({ deuda: deuda.id, nombre: deuda.concepto, importe: imp });
+        else r.avisos.push('Pago ' + (ref || f) + ': no encuentro la cuenta «' + txt(a.concepto) + '»; esa parte queda sin aplicar.');
+      }
+      const aplicado = aplicaciones.reduce((t, a) => t + a.importe, 0);
+      d.pagos.push({
+        id: id('PAGO'), creado: ya, fecha: f, importe, moneda: mon, referencia: ref, importado: true,
+        comprobante: null, aplicaciones, sobrante: Math.max(Math.round((importe - aplicado) * 100) / 100, 0),
+      });
+      r.pagos.nuevos++;
+    }
+
+    // Contenedores y sus pasos (llegada del BL, patio, liberación, extracción, devolución).
+    const PASOS = ['bl', 'patio', 'liberacion', 'extraccion', 'devolucion'];
+    for (const c of paquete.contenedores || []) {
+      const bl = up(c.bl);
+      const codigo = up(c.codigo).replace(/[\s-]/g, '');
+      if (!bl || !/^[A-Z]{4}\d{7}$/.test(codigo)) { r.avisos.push('Contenedor ignorado (BL o código no válido): ' + (c.codigo || '?') + '.'); continue; }
+      let x = d.contenedores.find((y) => y.bl === bl && y.codigo === codigo);
+      const pasos = {};
+      for (const k of PASOS) { const f = fecha((c.pasos || {})[k]); if (f) pasos[k] = f; }
+      if (!x) {
+        d.contenedores.push({ id: id('CT'), bl, codigo, tipo: up(c.tipo), pasos, nota: '', creado: ya, actualizado: ya, importado: true,
+          cambios: [{ cuando: new Date(ya).toISOString(), paso: 'alta', antes: '', despues: 'Importado del paquete de Claude' }] });
+        r.contenedores.nuevos++;
+        continue;
+      }
+      let cambio = false;
+      for (const [k, v] of Object.entries(pasos)) {
+        if (x.pasos[k]) continue;
+        x.pasos[k] = v; cambio = true;
+        x.cambios.push({ cuando: new Date(ya).toISOString(), paso: k, antes: '', despues: v, nota: 'importado' });
+      }
+      if (cambio) { x.actualizado = ya; r.contenedores.completados++; }
+    }
+
+    d.clientes.sort((a, b) => a.localeCompare(b, 'es'));
+    return { datos: d, resumen: r };
+  }
+
+  function resumenTexto(r) {
+    const l = [];
+    l.push('BL: ' + r.bls.nuevos + ' nuevos, ' + r.bls.completados + ' completados');
+    l.push('Bookings: ' + r.bookings.nuevos + ' nuevos, ' + r.bookings.completados + ' completados');
+    l.push('Deudas: ' + r.deudas.nuevas + ' nuevas' + (r.deudas.repetidas ? ', ' + r.deudas.repetidas + ' ya estaban' : ''));
+    l.push('Pagos: ' + r.pagos.nuevos + ' nuevos' + (r.pagos.repetidos ? ', ' + r.pagos.repetidos + ' ya estaban' : ''));
+    l.push('Contenedores: ' + r.contenedores.nuevos + ' nuevos, ' + r.contenedores.completados + ' completados');
+    return l.join('\n') + (r.avisos.length ? '\n\nAvisos:\n- ' + r.avisos.join('\n- ') : '');
+  }
+
+  // Instrucción para que Claude prepare el paquete a partir de los artefactos.
+  function instruccion() {
+    return [
+      'Claude, prepárame un paquete de carga para la app Om con todo lo que ya tenemos en mis artefactos',
+      '(Seguimiento de bookings y BL, Deudas pendientes de pago, Control por contratos, Estado de importaciones…).',
+      'Devuélvelo como UN solo bloque JSON (puedes guardarlo como archivo .json), exactamente con esta estructura.',
+      'Usa solo datos que consten; si un dato no consta, omítelo o déjalo "". No inventes nada.',
+      '',
+      '{',
+      '  "formato": "om-paquete-1",',
+      '  "generado": "AAAA-MM-DD HH:MM",',
+      '  "bls": [',
+      '    { "bl": "CWPS26282607", "cliente": "Cogru", "naviera": "CROWLEY", "buque": "QUETZAL", "viaje": "CUB6129",',
+      '      "booking": "CAT40287311", "embarcador": "", "consignatario": "", "puertoCarga": "", "puertoDescarga": "MARIEL",',
+      '      "contenedores": "XXXU9920023 (40RH)", "bultos": "1450 CASES", "descripcion": "CHICKEN DRUMSTICK", "pesoBruto": "29108.36 KG",',
+      '      "factura": "100629", "cif": { "valor": 27130.13, "moneda": "USD", "pct": 6 },',
+      '      "expediente": { "numero": "0163", "nombre": "" } }',
+      '  ],',
+      '  "bookings": [',
+      '    { "numero": "10012389", "naviera": "PUERTO RIO", "cliente": "Lazaro Enterprises", "producto": "Mixto jugos", "buque": "", "viaje": "", "bl": "" }',
+      '  ],',
+      '  "deudas": [',
+      '    { "tipo": "bl", "bl": "CWPS26282607", "importe": 1627.81, "moneda": "USD", "concepto": "Saldo inicial 6%", "cliente": "" },',
+      '    { "tipo": "otra", "concepto": "Almacenaje", "acreedor": "Terminal Mariel", "factura": "T-77", "fecha": "18/11/2026", "importe": 420, "moneda": "USD" }',
+      '  ],',
+      '  "pagos": [',
+      '    { "fecha": "25/11/2026", "importe": 2000, "moneda": "USD", "referencia": "TRF-123",',
+      '      "aplicaciones": [ { "bl": "CWPS26282607", "importe": 1627.81 }, { "concepto": "Almacenaje", "importe": 372.19 } ] }',
+      '  ],',
+      '  "contenedores": [',
+      '    { "bl": "SMLU9269407A", "codigo": "SMLU4638691", "tipo": "40HC",',
+      '      "pasos": { "patio": "20/11/2026 08:00", "liberacion": "", "extraccion": "", "devolucion": "21/11/2026 19:38" } }',
+      '  ]',
+      '}',
+      '',
+      'Reglas: "deudas" con tipo "bl" solo para lo que aún se debe de BL anteriores (saldo inicial); "otra" para cuentas que no son de un BL.',
+      'Fechas en dd/mm/aaaa (y hh:mm si consta). Importes como números, sin símbolo.',
+    ].join('\n');
+  }
+
+  const api = { FORMATO, leer, planificar, resumenTexto, instruccion, fecha };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.OmImportar = api;
+})(typeof window !== 'undefined' ? window : globalThis);

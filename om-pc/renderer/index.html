@@ -290,6 +290,22 @@
         <button class="sec" id="aj-exp-elegir">Elegir carpeta</button>
       </div>
 
+      <h2>Importar lo ya hecho (paquete de Claude)</h2>
+      <p class="tenue">Claude prepara, a partir de tus artefactos, un paquete con los BL, bookings, deudas, pagos y contenedores que ya tienes. Om lo carga sin pisar lo que ya hay en la app y sin duplicar. Antes de cargar te enseña el resumen y guarda una copia de seguridad automática.</p>
+      <div class="fila">
+        <button class="sec" id="im-instruccion">📋 Copiar instrucción para Claude</button>
+        <label class="sec">Elegir archivo del paquete<input type="file" id="im-archivo" accept=".json,.txt,.md" hidden></label>
+      </div>
+      <label class="campo">…o pega aquí el paquete que te dio Claude
+        <textarea id="im-texto" rows="5" placeholder='{ "formato": "om-paquete-1", … }'></textarea>
+      </label>
+      <div class="fila"><button class="pri" id="im-revisar">Revisar paquete</button></div>
+      <div id="im-resumen" class="panel im-resumen" hidden>
+        <pre id="im-resumen-texto" class="pg-reparto"></pre>
+        <div class="fila"><button class="pri" id="im-confirmar">Confirmar e importar</button><button class="sec" id="im-cancelar">Cancelar</button></div>
+      </div>
+      <p class="aviso" id="im-aviso"></p>
+
       <h2>Datos</h2>
       <p class="tenue">Todo se guarda en este PC. Haz una copia de vez en cuando y guárdala fuera (Drive, USB).</p>
       <div class="fila">
@@ -311,6 +327,7 @@
 <script src="cuentas.js"></script>
 <script src="contenedores-logica.js"></script>
 <script src="contenedores.js"></script>
+<script src="importar-logica.js"></script>
 <script src="calendario-logica.js"></script>
 <script src="calendario.js"></script>
 </body>
