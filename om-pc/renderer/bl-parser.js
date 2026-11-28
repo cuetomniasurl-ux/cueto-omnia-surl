@@ -304,10 +304,22 @@
     if (tipo === 'factura') {
       const num = texto.match(/(?:INVOICE|FACTURA)\s*(?:NO\.?|N[ºO°]\.?|NUMBER|#)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-\/]{2,})/i);
       if (num) d.numero = num[1].toUpperCase();
-      const tot = texto.match(/(?:TOTAL\s+(?:AMOUNT|VALUE|INVOICE\s+VALUE|CFR|CIF|FOB|CPT)?|IMPORTE\s+TOTAL|VALOR\s+TOTAL)[^\d\n]{0,20}?(USD|EUR|US\$|\$|€)?\s*(\d[\d.,]*)/i);
-      if (tot) d.total = (tot[1] ? tot[1].replace('US$', 'USD') + ' ' : '') + tot[2];
-      const inc = texto.match(/\b(EXW|FCA|FAS|FOB|CFR|CIF|CPT|CIP|DAP|DPU|DDP)\b/);
-      if (inc) d.incoterm = inc[1];
+      // Total de la factura: entre las líneas "TOTAL…", la que trae moneda; si ninguna, la última.
+      const reTot = /(?:TOTAL\s+(?:AMOUNT|VALUE|INVOICE\s+VALUE|CFR|CIF|FOB|CPT|CIP)?|IMPORTE\s+TOTAL|VALOR\s+TOTAL|GRAND\s+TOTAL)([^\d\n]{0,30}?)(USD|EUR|US\$|\$|€)?\s*(\d[\d.,]*)/gi;
+      const totales = [];
+      let mt;
+      while ((mt = reTot.exec(texto))) totales.push(mt);
+      const tot = totales.filter((x) => x[2]).pop() || totales.pop();
+      if (tot) {
+        const moneda = !tot[2] ? '' : /EUR|€/i.test(tot[2]) ? 'EUR' : 'USD';
+        d.total = (moneda ? moneda + ' ' : '') + tot[3];
+        d.totalValor = aNumero(tot[3]);
+        d.moneda = moneda;
+      }
+      // Incoterm: el de la línea del total manda; si no, el primero del documento.
+      const reInc = /\b(EXW|FCA|FAS|FOB|CFR|CNF|C&F|CIF|CPT|CIP|DAP|DPU|DDP)\b/i;
+      const inc = (tot && tot[0].match(reInc)) || (tot && tot[1].match(reInc)) || texto.match(reInc);
+      if (inc) d.incoterm = inc[1].toUpperCase().replace(/^(CNF|C&F)$/, 'CFR');
     }
     return d;
   }
@@ -385,6 +397,28 @@
     };
   }
 
+  // Valor CIF de un BL a partir de sus facturas. Solo se da por bueno si las facturas
+  // son CIF (o CIP); con FOB/CFR el CIF no se inventa: queda vacío y se avisa.
+  function cifDeFacturas(facturas) {
+    const conTotal = facturas.filter((f) => f.datos && f.datos.totalValor);
+    if (!conTotal.length) return { valor: null, moneda: '', aviso: facturas.length ? 'La factura no trae un total legible.' : 'No hay factura en el set.' };
+    const noCif = conTotal.filter((f) => !/^(CIF|CIP)$/.test(f.datos.incoterm || ''));
+    if (noCif.length) {
+      const inc = [...new Set(noCif.map((f) => f.datos.incoterm || 'sin Incoterm'))].join('/');
+      return { valor: null, moneda: conTotal[0].datos.moneda || '', aviso: 'La factura es ' + inc + ', no CIF: pon el valor CIF a mano.' };
+    }
+    const monedas = [...new Set(conTotal.map((f) => f.datos.moneda || ''))];
+    if (monedas.length > 1) return { valor: null, moneda: '', aviso: 'Facturas en monedas distintas (' + monedas.join(', ') + '): pon el CIF a mano.' };
+    const valor = Math.round(conTotal.reduce((t, f) => t + f.datos.totalValor, 0) * 100) / 100;
+    return { valor, moneda: monedas[0] || 'USD', aviso: '', fuente: conTotal.map((f) => f.datos.numero || 'factura').join(' + ') };
+  }
+
+  // Lo que hay que pagar a la importadora: CIF × porcentaje, redondeado al céntimo.
+  function comision(valorCif, porcentaje) {
+    if (!(valorCif > 0) || !(porcentaje >= 0)) return null;
+    return Math.round(valorCif * porcentaje) / 100;
+  }
+
   function formatearCotejo(notas) {
     if (!notas.length) return '';
     return ['Cotejo con el set:', ...notas.map(([k, txt]) => (k === 'ok' ? '✔ ' : '✖ ') + txt)].join('\n');
@@ -420,7 +454,7 @@
     return ETIQUETAS[0][1].test(t) || (/SHIPPER|CONSIGNEE|EMBARCADOR|CONSIGNATARIO/i.test(t) && new RegExp(RE_CONTENEDOR.source).test(t));
   }
 
-  const api = { productoCorto, analizarSet, formatearCotejo, aNumero, contenedorValido, CAMPOS, analizar, analizarVarios, formatear, formatearVarios, pareceBL };
+  const api = { cifDeFacturas, comision, productoCorto, analizarSet, formatearCotejo, aNumero, contenedorValido, CAMPOS, analizar, analizarVarios, formatear, formatearVarios, pareceBL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OmBL = api;
 })(typeof window !== 'undefined' ? window : globalThis);

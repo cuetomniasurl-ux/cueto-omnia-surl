@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('om', {
   elegirCarpetaExpedientes: () => ipcRenderer.invoke('expedientes:elegirCarpeta'),
   guardarExpediente: (datos) => ipcRenderer.invoke('expedientes:guardar', datos),
   abrirExpediente: (ruta) => ipcRenderer.invoke('expedientes:abrir', ruta),
+  guardarComprobante: (datos) => ipcRenderer.invoke('pagos:guardarComprobante', datos),
+  abrirComprobante: (ruta) => ipcRenderer.invoke('pagos:abrirComprobante', ruta),
   abrirCarpetaDatos: () => ipcRenderer.invoke('carpeta:datos'),
   chat: (mensajes) => ipcRenderer.invoke('ia:chat', mensajes),
   cancelarChat: () => ipcRenderer.invoke('ia:cancelar'),

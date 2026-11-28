@@ -155,3 +155,20 @@ console.log('OK: set documental');
 assert.strictEqual(BL.analizar('B/L No: MEDUQ8812345\n850 CARTONS  HOUSEHOLD GOODS\nGROSS WEIGHT: 12,300 KGS').descripcion, 'HOUSEHOLD GOODS');
 assert.strictEqual(BL.analizar(muestra).descripcion, 'CANNED TUNA IN OIL'); // con etiqueta, manda la etiqueta
 console.log('OK: descripción tras bultos');
+
+// ---- Valor CIF y 6% para la importadora ----
+const fac = (txt) => ({ datos: BL.analizarSet('BILL OF LADING\nB/L No: MEDUQ8812345\f\nCOMMERCIAL INVOICE\nINVOICE NO: INV-100\n' + txt).documentos[1].datos });
+const f1 = fac('SUBTOTAL 300 CARTONS\nTOTAL AMOUNT CIF MARIEL USD 41,250.00');
+assert.strictEqual(f1.datos.totalValor, 41250); assert.strictEqual(f1.datos.moneda, 'USD'); assert.strictEqual(f1.datos.incoterm, 'CIF');
+assert.deepStrictEqual(BL.cifDeFacturas([f1]), { valor: 41250, moneda: 'USD', aviso: '', fuente: 'INV-100' });
+assert.strictEqual(BL.comision(41250, 6), 2475);
+assert.strictEqual(BL.comision(12345.67, 6), 740.74);
+assert.strictEqual(BL.comision(null, 6), null);
+const fFob = fac('TERMS: FOB NINGBO\nTOTAL VALUE EUR 10.000,00');
+assert.strictEqual(fFob.datos.totalValor, 10000); assert.strictEqual(fFob.datos.moneda, 'EUR');
+assert.match(BL.cifDeFacturas([fFob]).aviso, /FOB, no CIF/);
+assert.strictEqual(BL.cifDeFacturas([fFob]).valor, null);
+const f2 = fac('TOTAL CIF USD 1,000.50');
+assert.strictEqual(BL.cifDeFacturas([f1, f2]).valor, 42250.5);
+assert.match(BL.cifDeFacturas([]).aviso, /No hay factura/);
+console.log('OK: CIF y comisión');

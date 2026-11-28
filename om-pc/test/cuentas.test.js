@@ -1,0 +1,48 @@
+const assert = require('node:assert');
+const C = require('../renderer/cuentas-logica.js');
+
+const ext = [
+  { id: 'a', creado: 1, cliente: 'La Rampa', datos: { bl: 'MAEU1' }, cif: { valor: 41250, moneda: 'USD', pct: 6 } }, // debe 2475
+  { id: 'b', creado: 2, cliente: '', datos: { bl: 'MSCU2' }, cif: { valor: 10000, moneda: 'USD' } },                // debe 600 (pct por defecto)
+  { id: 'c', creado: 3, cliente: 'X', datos: { bl: 'ZIMU3' }, cif: { valor: null, moneda: 'USD' } },               // sin CIF
+  { id: 'd', creado: 4, cliente: 'Y', datos: { bl: 'CMAU4' }, cif: { valor: 5000, moneda: 'EUR' } },               // debe 300 EUR
+];
+let cuentas = C.estadoCuentas(ext, [], 6);
+assert.deepStrictEqual(cuentas.map((c) => [c.bl, c.aPagar, c.estado]), [['MAEU1', 2475, 'pendiente'], ['MSCU2', 600, 'pendiente'], ['ZIMU3', null, 'sin-cif'], ['CMAU4', 300, 'pendiente']]);
+
+// Pago de 2.800 USD a lo más antiguo: salda MAEU1 (2.475) y deja MSCU2 con 275 de saldo.
+const usd = cuentas.filter((c) => c.moneda === 'USD');
+const rep = C.repartir(2800, usd);
+assert.deepStrictEqual(rep, { aplicaciones: [{ bl: 'MAEU1', importe: 2475 }, { bl: 'MSCU2', importe: 325 }], sobrante: 0 });
+const pagos = [{ id: 'p1', moneda: 'USD', importe: 2800, aplicaciones: rep.aplicaciones, sobrante: 0 }];
+cuentas = C.estadoCuentas(ext, pagos, 6);
+assert.deepStrictEqual(cuentas.map((c) => [c.bl, c.pagado, c.saldo, c.estado]),
+  [['MAEU1', 2475, 0, 'pagado'], ['MSCU2', 325, 275, 'parcial'], ['ZIMU3', 0, null, 'sin-cif'], ['CMAU4', 0, 300, 'pendiente']]);
+
+// Pago de más: salda y deja saldo a favor.
+const rep2 = C.repartir(500, cuentas.filter((c) => c.moneda === 'USD'));
+assert.deepStrictEqual(rep2, { aplicaciones: [{ bl: 'MSCU2', importe: 275 }], sobrante: 225 });
+pagos.push({ id: 'p2', moneda: 'USD', importe: 500, aplicaciones: rep2.aplicaciones, sobrante: rep2.sobrante });
+cuentas = C.estadoCuentas(ext, pagos, 6);
+const t = C.totales(cuentas, pagos);
+assert.deepStrictEqual(t.USD, { aPagar: 3075, pagado: 3075, saldo: 0, aFavor: 225, sinCif: 1 });
+assert.deepStrictEqual(t.EUR, { aPagar: 300, pagado: 0, saldo: 300, aFavor: 0, sinCif: 0 });
+
+// Borrar un pago devuelve el saldo.
+cuentas = C.estadoCuentas(ext, pagos.slice(1), 6);
+assert.strictEqual(cuentas[0].estado, 'pendiente');
+
+// Lectura de comprobantes.
+const comp = C.leerComprobante(`BANCO METROPOLITANO
+Comprobante de transferencia
+Fecha: 25/11/2026
+No. de operación: TRF-2026-889911
+Concepto: pago 6% BL MAEU1 y MSCU2
+Importe transferido: USD 2,800.00`, ['MAEU1', 'MSCU2', 'ZIMU3']);
+assert.deepStrictEqual(comp, { importe: 2800, moneda: 'USD', fecha: '2026-11-25', referencia: 'TRF-2026-889911', bls: ['MAEU1', 'MSCU2'] });
+const comp2 = C.leerComprobante('Transfer confirmation\nDate: 3 NOV 2026\nTransaction ID: AB12CD34\nYou sent 1.250,50 EUR to IMPORTADORA', []);
+assert.deepStrictEqual(comp2, { importe: 1250.5, moneda: 'EUR', fecha: '2026-11-03', referencia: 'AB12CD34', bls: [] });
+assert.strictEqual(C.fechaDe('12 de noviembre de 2026'), '2026-11-12');
+assert.strictEqual(C.fechaDe('2026-01-05'), '2026-01-05');
+assert.strictEqual(C.leerComprobante('foto sin texto').importe, null);
+console.log('OK: cuentas por pagar');

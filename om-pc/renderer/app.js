@@ -67,6 +67,7 @@
     document.querySelectorAll('.vista').forEach((v) => v.classList.toggle('activa', v.id === 'vista-' + vista));
     if (vista === 'historial') { pintarListaClientes(); pintarHistorial(); }
     if (vista === 'ajustes') pintarClientes();
+    if (vista === 'cuentas' && window.OmCuentas) window.OmCuentas.pintar();
     if (vista === 'chat') $('#chat-texto').focus();
   }
   document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', () => irA(b.dataset.vista)));
@@ -168,7 +169,7 @@
         return [el('label', { for: id, text: etiqueta }), inp];
       };
       pintarCarpeta();
-      const exp = el('div', { class: 'expediente' }, [...campoExp('factura', 'Factura'), ...campoExp('producto', 'Producto'), carpeta]);
+      const exp = el('div', { class: 'expediente' }, [...campoExp('factura', 'Factura'), ...campoExp('producto', 'Producto'), carpeta, filaCif(a, i)]);
       // El nombre de carpeta se actualiza también al corregir BL, buque o viaje.
       campos.addEventListener('input', pintarCarpeta);
       return el('div', { class: 'bloque' }, [cab, cotejo, exp, el('div', { class: 'bloque-cuerpo' }, [campos, previa])]);
@@ -177,6 +178,39 @@
 
   // Analiza un BL suelto o un set completo. Devuelve los BL (con su cotejo)
   // y deja en estado.documentos qué documentos trae el set.
+  // Valor CIF del BL y lo que toca pagar a la importadora (CIF × %).
+  function porcentaje() {
+    const p = Number(estado.datos.ajustes.porcentajeImportadora);
+    return Number.isFinite(p) && p >= 0 ? p : 6;
+  }
+  function dinero(v, moneda) {
+    if (v == null || !Number.isFinite(v)) return '—';
+    return (moneda || 'USD') + ' ' + new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }).format(v);
+  }
+  function filaCif(a, i) {
+    a.cif = a.cif || { valor: null, moneda: 'USD', aviso: '' };
+    const id = 'cif' + i;
+    const inp = el('input', { type: 'text', id, inputmode: 'decimal', value: a.cif.valor != null ? String(a.cif.valor).replace('.', ',') : '', placeholder: 'Valor CIF', class: a.cif.valor != null ? '' : 'vacio-campo' });
+    const mon = el('select', { 'aria-label': 'Moneda' }, ['USD', 'EUR'].map((m) => el('option', { value: m, text: m, selected: m === a.cif.moneda })));
+    const res = el('span', { class: 'cif-res' });
+    const pintar = () => {
+      const pct = porcentaje();
+      const c = window.OmBL.comision(a.cif.valor, pct);
+      res.textContent = c == null ? (a.cif.aviso || 'Sin CIF: no genera cuenta por pagar.') : pct + '% a la importadora: ' + dinero(c, a.cif.moneda);
+      res.classList.toggle('falta', c == null);
+    };
+    inp.addEventListener('input', () => {
+      const v = window.OmBL.aNumero(inp.value);
+      a.cif.valor = v && v > 0 ? v : null;
+      a.cif.aviso = '';
+      inp.classList.toggle('vacio-campo', a.cif.valor == null);
+      pintar();
+    });
+    mon.addEventListener('change', () => { a.cif.moneda = mon.value; pintar(); });
+    pintar();
+    return el('div', { class: 'cif-fila' }, [el('label', { for: id, text: 'CIF' }), inp, mon, res]);
+  }
+
   function analizarTexto(texto) {
     const r = window.OmBL.analizarSet(texto);
     estado.documentos = r.documentos;
@@ -184,10 +218,19 @@
       .filter((b) => Object.values(b.datos).some((v) => v))
       .map((b) => {
         // Factura(s) del set que corresponden a este BL.
-        const facturas = (r.documentos || [])
-          .filter((d) => d.tipo === 'factura' && d.datos.numero && (!d.datos.bl || d.datos.bl === b.datos.bl))
-          .map((d) => d.datos.numero);
+        const docsFactura = (r.documentos || [])
+          .filter((d) => d.tipo === 'factura' && (!d.datos.bl || d.datos.bl === b.datos.bl));
+        const facturas = docsFactura.filter((d) => d.datos.numero).map((d) => d.datos.numero);
+        const previo = estado.datos.extractos.find((x) => b.datos.bl && x.datos.bl.toUpperCase() === b.datos.bl.toUpperCase());
+        const calc = window.OmBL.cifDeFacturas(docsFactura);
+        // CIF: el de las facturas del set si es CIF; si no, el que ya tuviera registrado este BL.
+        const cif = calc.valor != null
+          ? { valor: calc.valor, moneda: calc.moneda, fuente: calc.fuente, aviso: '' }
+          : (previo && previo.cif && previo.cif.valor != null
+            ? { ...previo.cif, aviso: '' }
+            : { valor: null, moneda: calc.moneda || 'USD', fuente: '', aviso: calc.aviso });
         return {
+          cif,
           datos: b.datos, notas: b.notas,
           // Solo el cliente que Beatriz ya asignó a este mismo BL; si no, vacío.
           cliente: clienteDeRegistro(estado.datos.extractos.find((x) => b.datos.bl && x.datos.bl.toUpperCase() === b.datos.bl.toUpperCase()) || {}),
@@ -344,13 +387,15 @@
       if (existente) {
         existente.datos = { ...a.datos };
         existente.notas = a.notas || existente.notas || [];
+        // El % se fija la primera vez que el BL tiene CIF; cambiar el % en Ajustes no altera deudas ya creadas.
+        if (a.cif) existente.cif = { valor: a.cif.valor, moneda: a.cif.moneda || 'USD', fuente: a.cif.fuente || '', pct: (existente.cif && existente.cif.pct != null) ? existente.cif.pct : porcentaje() };
         // La casilla ya viene con el cliente asignado; si Beatriz la vacía, el BL queda sin cliente.
         existente.cliente = String(a.cliente || '').trim();
         existente.actualizado = Date.now();
         if (expedientes && expedientes[bl]) existente.expediente = expedientes[bl];
         actualizados++;
       } else {
-        lista.unshift({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), creado: Date.now(), cliente: String(a.cliente || '').trim(), datos: { ...a.datos }, notas: a.notas || [], expediente: expedientes ? expedientes[bl] : undefined });
+        lista.unshift({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), creado: Date.now(), cliente: String(a.cliente || '').trim(), datos: { ...a.datos }, notas: a.notas || [], cif: { valor: a.cif ? a.cif.valor : null, moneda: (a.cif && a.cif.moneda) || 'USD', fuente: (a.cif && a.cif.fuente) || '', pct: porcentaje() }, expediente: expedientes ? expedientes[bl] : undefined });
         nuevos++;
       }
     });
@@ -449,6 +494,7 @@
   async function recibirArchivos(files) {
     const lista = [...files];
     if (vistaActual() === 'chat') return adjuntarEnChat(lista);
+    if (vistaActual() === 'cuentas' && window.OmCuentas) return window.OmCuentas.recibir(lista);
     irA('extractos');
     return leerArchivos(lista);
   }
@@ -478,7 +524,7 @@
         if (!(await window.om.abrirExpediente(x.expediente.ruta))) aviso('No encuentro esa carpeta: ¿se movió o renombró?');
       } }) : null,
       el('button', { class: 'sec peq', text: 'Copiar', onclick: () => copiar(window.OmBL.formatear(x.datos, opcionesFormato())) }),
-      el('button', { class: 'sec peq', text: 'Abrir', onclick: () => { estado.actuales = [{ datos: { ...x.datos }, cliente: clienteDeRegistro(x), notas: x.notas || [] }]; estado.documentos = []; pintarExtractos(); irA('extractos'); } }),
+      el('button', { class: 'sec peq', text: 'Abrir', onclick: () => { estado.actuales = [{ datos: { ...x.datos }, cliente: clienteDeRegistro(x), notas: x.notas || [], cif: x.cif ? { ...x.cif, aviso: '' } : undefined }]; estado.documentos = []; pintarExtractos(); irA('extractos'); } }),
       el('button', { class: 'sec peq', text: 'Borrar', onclick: () => {
         if (!confirm('¿Borrar el extracto del BL ' + x.datos.bl + '?')) return;
         estado.datos.extractos = estado.datos.extractos.filter((y) => y.id !== x.id);
@@ -715,8 +761,17 @@
     $('#aj-vacios').checked = !!a.ocultarVacios;
     $('#aj-clave').value = '';
     $('#aj-exp-ruta').textContent = a.carpetaExpedientes || 'Sin elegir';
+    $('#aj-pct').value = String(porcentaje()).replace('.', ',');
     $('#aj-clave-estado').textContent = a.tieneClave ? 'Hay una clave guardada.' : 'Sin clave: modo local.';
   }
+  $('#aj-pct').addEventListener('change', (e) => {
+    const v = window.OmBL.aNumero(e.target.value);
+    if (v == null || v < 0 || v > 100) { aviso('Porcentaje no válido'); pintarAjustes(); return; }
+    estado.datos.ajustes.porcentajeImportadora = v;
+    guardar({ ajustes: { porcentajeImportadora: v } });
+    aviso('Porcentaje: ' + v + '% (para BL nuevos)');
+    pintarExtractos();
+  });
   $('#aj-separador').addEventListener('change', (e) => {
     estado.datos.ajustes.separador = e.target.value || '━━━━━━━━━━━━━━━━━━━━';
     guardar({ ajustes: { separador: estado.datos.ajustes.separador } });
@@ -815,8 +870,12 @@
   });
 
   // ---------- arranque ----------
+  // Para la pantalla de Cuentas por pagar (renderer/cuentas.js).
+  window.OmApp = { estado, el, $, aviso, copiar, guardar, irA, dinero, porcentaje, clienteDeRegistro, clientesConocidos };
+
   (async function iniciar() {
     estado.datos = await window.om.leer();
+    estado.datos.pagos = estado.datos.pagos || [];
     pintarListaClientes();
     pintarModo();
     pintarAjustes();

@@ -114,6 +114,54 @@ input.cliente.falta { background: var(--alerta-bg); border-color: #f1d3a5; }
 .cliente-fila { display: flex; gap: 8px; align-items: center; }
 .cliente-fila input { flex: 1; padding: 6px 9px; }
 
+/* CIF en Extractos */
+.cif-fila { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.cif-fila label { font-size: 12px; color: var(--gris); width: 62px; }
+.cif-fila input { width: 140px; padding: 4px 7px; font-size: 13px; }
+.cif-fila select { width: 80px; padding: 4px 6px; font-size: 13px; }
+.cif-res { font-size: 12.5px; color: var(--navy); font-weight: 600; }
+.cif-res.falta { color: var(--alerta); font-weight: 400; }
+
+/* Cuentas por pagar */
+.cu-resumen { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.cu-tarjeta { background: #fff; border: 1px solid var(--linea); border-radius: 10px; padding: 12px 16px; display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
+.cu-moneda { font-weight: 700; color: #fff; background: var(--navy); border-radius: 6px; padding: 3px 8px; font-size: 12px; }
+.cu-dato { display: flex; flex-direction: column; font-size: 12px; color: var(--gris); }
+.cu-dato b { font-size: 15px; color: var(--tinta); }
+.cu-dato.grande b { font-size: 19px; }
+.cu-dato b.ok { color: var(--ok); } .cu-dato b.mal { color: #9b1c1c; }
+.cu-cuerpo > * { min-width: 0; }
+.cu-cuerpo { display: grid; grid-template-columns: minmax(320px, 2fr) 5fr; gap: 16px; align-items: start; }
+.cu-h2 { font-size: 15px; color: var(--navy); margin: 4px 0 10px; }
+.cu-tabla-panel .cu-h2 { margin-top: 18px; }
+.cu-sub { font-size: 12.5px; color: var(--gris); margin: 12px 0 6px; }
+.pg-vista { margin: 10px 0; max-height: 220px; overflow: auto; border: 1px solid var(--linea); border-radius: 8px; padding: 8px; background: #fafcff; }
+.pg-vista img { max-width: 100%; display: block; border-radius: 6px; }
+.pg-vista p { margin: 0 0 4px; font-size: 13px; }
+.pg-texto { font-family: var(--mono); font-size: 11px; white-space: pre-wrap; margin: 0; color: var(--gris); }
+.pg-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pg-form .campo { min-width: 0; }
+.pg-bls { display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow: auto; }
+.pg-bl { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 4px 6px; border-radius: 6px; }
+.pg-bl:hover { background: #f4f6fa; }
+.pg-bl .num { margin-left: auto; color: var(--gris); font-size: 12px; }
+.pg-reparto { font-family: var(--mono); font-size: 12px; background: #f7f9fc; border-radius: 8px; padding: 8px 10px; white-space: pre-wrap; margin: 8px 0 12px; color: var(--navy); }
+.cu-scroll { overflow: auto; }
+#cu-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+#cu-tabla th { text-align: left; font-size: 12px; color: var(--gris); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--linea); white-space: nowrap; }
+#cu-tabla td { padding: 6px 8px; border-bottom: 1px solid var(--linea); vertical-align: middle; }
+#cu-tabla td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#cu-tabla td.cu-cif-celda { white-space: nowrap; min-width: 200px; }
+#cu-tabla .cu-cif { width: 110px; padding: 4px 7px; font-size: 13px; display: inline-block; }
+.cu-cif.falta { background: var(--alerta-bg); border-color: #f1d3a5; }
+#cu-tabla .cu-cif-celda select { width: 70px; padding: 4px; font-size: 12px; margin-left: 4px; display: inline-block; }
+.cu-estado { font-size: 11px; border-radius: 20px; padding: 2px 9px; white-space: nowrap; font-weight: 600; }
+.cu-estado.pendiente { background: #fde8e8; color: #9b1c1c; }
+.cu-estado.parcial { background: var(--alerta-bg); color: var(--alerta); }
+.cu-estado.pagado { background: var(--ok-bg); color: var(--ok); }
+.cu-estado.sin-cif { background: #eef0f3; color: var(--gris); }
+@media (max-width: 1100px) { .cu-cuerpo { grid-template-columns: 1fr; } }
+
 /* Historial */
 .filtros { margin-bottom: 14px; }
 .filtros input { flex: 2; min-width: 240px; }

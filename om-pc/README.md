@@ -11,6 +11,18 @@ Aplicación de escritorio de Om para Beatriz Aguila Cueto.
 | **Historial** | Extractos guardados en el PC, clasificados por línea de negocio, con buscador. Exporta todo a Excel (CSV). |
 | **Ajustes** | Pleca, ocultar campos vacíos, clave de IA (cifrada con Windows), copia de seguridad y recuperación. |
 
+## Novedades 1.7: cuentas por pagar a la importadora
+
+- **Valor CIF por BL.** Sale de la factura del set cuando es CIF (o CIP). Si la factura es FOB o CFR, Om no inventa el CIF: lo deja vacío y avisa. Se puede poner o corregir en Extractos o en Cuentas por pagar.
+- **Deuda por BL** = CIF × porcentaje. El porcentaje es 6% por defecto y se cambia en **Ajustes → Importadora**. Cada BL conserva el porcentaje con que se creó.
+- **Registrar pago:** sube el comprobante en **PDF o foto** (arrastrar, elegir o Ctrl+V).
+  - De un PDF, Om lee el importe, la fecha, la referencia y los BL que mencione.
+  - De una foto, escribes los datos mirando la imagen.
+- **El pago se asocia a los BL.** Se aplica a los BL marcados o, si no marcas ninguno, a los más antiguos, y rebaja su saldo. Admite pagos parciales. Lo que sobra queda como saldo a favor.
+- **Estados por BL:** Pendiente, Parcial, Pagado o Sin CIF. Resumen por moneda: total a pagar, pagado, saldo pendiente y saldo a favor.
+- **El comprobante se guarda en Om** y se copia en la carpeta del expediente de cada BL pagado. Un set corregido no lo borra.
+- Si borras un pago, los BL vuelven a deber ese importe. La exportación a Excel trae, por BL, el CIF, el %, lo que hay que pagar, lo pagado, el saldo, el estado y el detalle de pagos.
+
 ## Novedades 1.6: clientes en lugar de líneas de negocio
 
 - Se quita la clasificación por línea de negocio.

@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; worker-src 'self' blob:; connect-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'">
 <title>Om</title>
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -16,6 +16,7 @@
     <button class="nav activo" data-vista="chat"><span class="ico">💬</span>Om</button>
     <button class="nav" data-vista="extractos"><span class="ico">📄</span>Extractos BL</button>
     <button class="nav" data-vista="historial"><span class="ico">🗂️</span>Historial</button>
+    <button class="nav" data-vista="cuentas"><span class="ico">💵</span>Cuentas por pagar</button>
     <button class="nav" data-vista="ajustes"><span class="ico">⚙️</span>Ajustes</button>
   </nav>
   <div class="modo" id="modo"></div>
@@ -77,6 +78,55 @@
     <div id="h-lista" class="historial"></div>
   </section>
 
+  <!-- CUENTAS POR PAGAR -->
+  <section class="vista" id="vista-cuentas">
+    <header class="cab"><h1>Cuentas por pagar</h1><p>Por cada BL se debe a la importadora CIF × %. Sube el comprobante de pago y Om lo rebaja de los BL que cubre.</p><button class="sec peq" id="cu-csv">Exportar a Excel</button></header>
+    <div id="cu-resumen" class="cu-resumen"></div>
+    <div class="cu-cuerpo">
+      <div class="panel" id="pg-panel">
+        <h2 class="cu-h2">Registrar pago</h2>
+        <div class="soltar" id="pg-soltar">
+          <p><b>Suelta aquí el comprobante</b> (PDF o foto)</p>
+          <label class="sec">Elegir comprobante<input type="file" id="pg-archivo" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden></label>
+        </div>
+        <div id="pg-vista" class="pg-vista"><p class="tenue">Sin comprobante.</p></div>
+        <div class="pg-form">
+          <label class="campo">Fecha<input type="date" id="pg-fecha"></label>
+          <label class="campo">Importe<input type="text" id="pg-importe" inputmode="decimal" placeholder="0,00"></label>
+          <label class="campo">Moneda<select id="pg-moneda"><option>USD</option><option>EUR</option></select></label>
+          <label class="campo">Referencia<input type="text" id="pg-referencia" placeholder="Nº de operación"></label>
+        </div>
+        <p class="cu-sub">Aplicar a (marca los BL que paga; si no marcas ninguno, va a los más antiguos):</p>
+        <div id="pg-bls" class="pg-bls"></div>
+        <pre id="pg-reparto" class="pg-reparto"></pre>
+        <div class="fila"><button class="pri" id="pg-registrar">Registrar pago</button><button class="sec" id="pg-limpiar">Limpiar</button></div>
+        <p class="aviso" id="pg-aviso"></p>
+      </div>
+      <div class="panel cu-tabla-panel">
+        <div class="fila filtros">
+          <input type="search" id="cu-buscar" placeholder="Buscar BL…">
+          <select id="cu-cliente" aria-label="Filtrar por cliente"></select>
+          <select id="cu-estado" aria-label="Filtrar por estado">
+            <option value="">Todos los estados</option>
+            <option value="debe">Con saldo (pendiente o parcial)</option>
+            <option value="pendiente">Pendiente</option>
+            <option value="parcial">Parcial</option>
+            <option value="pagado">Pagado</option>
+            <option value="sin-cif">Sin CIF</option>
+          </select>
+        </div>
+        <div class="cu-scroll">
+          <table id="cu-tabla">
+            <thead><tr><th>BL</th><th>Cliente</th><th>Valor CIF</th><th>%</th><th>A pagar</th><th>Pagado</th><th>Saldo</th><th>Estado</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <h2 class="cu-h2">Pagos registrados</h2>
+        <div id="cu-pagos" class="historial"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- AJUSTES -->
   <section class="vista" id="vista-ajustes">
     <header class="cab"><h1>Ajustes</h1></header>
@@ -86,6 +136,12 @@
         <input id="aj-separador" type="text">
       </label>
       <label class="check"><input type="checkbox" id="aj-vacios"> Ocultar campos vacíos en el extracto</label>
+
+      <h2>Importadora</h2>
+      <label class="campo">Porcentaje sobre el CIF que se paga a la importadora (%)
+        <input type="text" id="aj-pct" inputmode="decimal" style="max-width:120px">
+      </label>
+      <p class="tenue">Se aplica a los BL nuevos. Los BL ya registrados conservan el porcentaje con que se crearon.</p>
 
       <h2>Clientes</h2>
       <p class="tenue">Tu lista de clientes. Renombrar corrige el nombre en todos sus BL; quitar deja esos BL sin cliente. El cliente de cada BL se asigna en Extractos o en Historial.</p>
@@ -130,5 +186,7 @@
 <script src="bl-parser.js"></script>
 <script type="module" src="pdf-texto.mjs"></script>
 <script src="app.js"></script>
+<script src="cuentas-logica.js"></script>
+<script src="cuentas.js"></script>
 </body>
 </html>

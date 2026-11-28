@@ -17,8 +17,9 @@ const temporales = new Set();
 const ARCHIVO = () => path.join(app.getPath('userData'), 'om-datos.json');
 
 const VACIO = {
-  ajustes: { separador: '━━━━━━━━━━━━━━━━━━━━', ocultarVacios: true, claveCifrada: '', carpetaExpedientes: '', clientes: [] },
+  ajustes: { separador: '━━━━━━━━━━━━━━━━━━━━', ocultarVacios: true, claveCifrada: '', carpetaExpedientes: '', clientes: [], porcentajeImportadora: 6 },
   extractos: [],
+  pagos: [],
   chat: [],
 };
 
@@ -59,6 +60,7 @@ ipcMain.handle('datos:guardar', (_e, parcial) => {
   const d = leer();
   if (parcial.extractos) d.extractos = parcial.extractos;
   if (parcial.chat) d.chat = parcial.chat.slice(-200);
+  if (parcial.pagos) d.pagos = parcial.pagos;
   if (parcial.ajustes) {
     const { claveCifrada, tieneClave, ...resto } = parcial.ajustes;
     d.ajustes = { ...d.ajustes, ...resto };
@@ -188,6 +190,40 @@ ipcMain.handle('expedientes:abrir', async (_e, ruta) => {
   return (await shell.openPath(ruta)) === '';
 });
 
+// ---------- Comprobantes de pago ----------
+const CARPETA_COMPROBANTES = () => path.join(app.getPath('userData'), 'comprobantes');
+const dentroDe = (base, ruta) => {
+  const rel = path.relative(base, ruta);
+  return !!base && !!ruta && !rel.startsWith('..') && !path.isAbsolute(rel);
+};
+
+// Copia el comprobante a la carpeta de la app y a la carpeta del expediente de cada BL pagado.
+// `origen`: ruta del archivo; o `datos` + `nombre` cuando la foto viene pegada (Ctrl+V) y no tiene ruta.
+ipcMain.handle('pagos:guardarComprobante', (_e, { origen, datos, nombre: nombreOriginal, id, fecha, expedientes }) => {
+  const tieneRuta = origen && fs.existsSync(origen) && fs.statSync(origen).isFile();
+  if (!tieneRuta && !(datos && datos.length)) return { error: 'No encuentro el comprobante.' };
+  fs.mkdirSync(CARPETA_COMPROBANTES(), { recursive: true });
+  const base0 = path.basename(tieneRuta ? origen : (nombreOriginal || 'comprobante.png'));
+  const destino = path.join(CARPETA_COMPROBANTES(), expediente.limpiar(id + ' - ' + base0));
+  if (tieneRuta) fs.copyFileSync(origen, destino);
+  else fs.writeFileSync(destino, Buffer.from(datos));
+  origen = destino;
+  const base = leer().ajustes.carpetaExpedientes;
+  const copiados = [];
+  for (const ruta of expedientes || []) {
+    if (!dentroDe(base, ruta) || !fs.existsSync(ruta)) continue;
+    // No va al registro del expediente: un set corregido no lo borra.
+    fs.copyFileSync(origen, path.join(ruta, expediente.limpiar('Pago ' + (fecha || '') + ' - ' + path.basename(origen))));
+    copiados.push(ruta);
+  }
+  return { ruta: destino, copiados };
+});
+
+ipcMain.handle('pagos:abrirComprobante', async (_e, ruta) => {
+  if (!dentroDe(CARPETA_COMPROBANTES(), ruta) || !fs.existsSync(ruta)) return false;
+  return (await shell.openPath(ruta)) === '';
+});
+
 ipcMain.handle('respaldo:exportar', async (e) => {
   const win = BrowserWindow.fromWebContents(e.sender);
   const hoy = new Date().toISOString().slice(0, 10);
@@ -224,6 +260,11 @@ ipcMain.handle('respaldo:importar', async (e) => {
     if (!actual || fx(x) > fx(actual)) porBL.set(k, x);
   }
   d.extractos = [...porBL.values()].sort((a, b) => (b.actualizado || b.creado || 0) - (a.actualizado || a.creado || 0));
+  // Pagos: se suman los que no estén ya (por id).
+  if (Array.isArray(entrada.pagos)) {
+    const ids = new Set((d.pagos || []).map((p) => p.id));
+    d.pagos = [...(d.pagos || []), ...entrada.pagos.filter((p) => p && p.id && !ids.has(p.id))];
+  }
   escribir(d);
   return { ok: true, añadidos, total: d.extractos.length };
 });
