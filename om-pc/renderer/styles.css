@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 :root {
   --navy: #0a2540;
   --navy-2: #12355c;
@@ -77,6 +78,7 @@ input[type=text], input[type=password], input[type=search], select, textarea {
 .bloque { border: 1px solid var(--linea); border-radius: 9px; overflow: hidden; }
 .bloque-cab { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #f7f9fc; border-bottom: 1px solid var(--linea); }
 .bloque-cab b { color: var(--navy); }
+.bloque-cab input.cliente { width: 240px; padding: 5px 8px; }
 .bloque-cuerpo { display: grid; grid-template-columns: 1fr 1fr; }
 .campos { padding: 10px 12px; display: grid; grid-template-columns: 120px 1fr; gap: 4px 8px; align-items: center; border-right: 1px solid var(--linea); }
 .campos label { font-size: 12px; color: var(--gris); }
@@ -101,6 +103,16 @@ input[type=text], input[type=password], input[type=search], select, textarea {
 .expediente .carpeta { grid-column: 1 / -1; font-size: 12px; color: var(--navy); font-family: var(--mono); word-break: break-all; }
 .ruta { font-family: var(--mono); font-size: 12px; background: #f7f9fc; border: 1px solid var(--linea); border-radius: 6px; padding: 7px 10px; flex: 1; min-width: 200px; word-break: break-all; }
 .resultado-exp { margin: 0; font-size: 13px; color: var(--ok); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* Clientes */
+.h-item input.cliente { width: 220px; padding: 5px 8px; font-size: 13px; }
+input.cliente.falta { background: var(--alerta-bg); border-color: #f1d3a5; }
+.sec.alerta { border-color: #d9a441; color: var(--alerta); background: var(--alerta-bg); }
+
+#aj-cliente-nuevo-form input { flex: 1; }
+.clientes { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.cliente-fila { display: flex; gap: 8px; align-items: center; }
+.cliente-fila input { flex: 1; padding: 6px 9px; }
 
 /* Historial */
 .filtros { margin-bottom: 14px; }

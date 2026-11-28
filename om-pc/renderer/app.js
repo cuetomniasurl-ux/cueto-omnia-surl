@@ -2,18 +2,14 @@
 (function () {
   'use strict';
 
-  const LINEAS = [
-    'Onbazar–Importaciones',
-    'Cueto Omnia SURL',
-    'Plataforma Gyps Escambray',
-    'FARMASI',
-    'Escambray - Pixel',
-  ];
+  // Cliente: lo asigna Beatriz a mano. Nunca se rellena solo; vacío = sin cliente.
+  const clienteDeRegistro = (x) => String(x.cliente || '').trim();
+  const SIN_CLIENTE = '__sin__';
 
   const $ = (s) => document.querySelector(s);
   const estado = {
     datos: { ajustes: {}, extractos: [], chat: [] },
-    actuales: [], // [{ datos, linea, id? }]
+    actuales: [], // [{ datos, cliente, notas, exp }]
     ocupado: false,
   };
 
@@ -69,7 +65,8 @@
   function irA(vista) {
     document.querySelectorAll('.nav').forEach((b) => b.classList.toggle('activo', b.dataset.vista === vista));
     document.querySelectorAll('.vista').forEach((v) => v.classList.toggle('activa', v.id === 'vista-' + vista));
-    if (vista === 'historial') pintarHistorial();
+    if (vista === 'historial') { pintarListaClientes(); pintarHistorial(); }
+    if (vista === 'ajustes') pintarClientes();
     if (vista === 'chat') $('#chat-texto').focus();
   }
   document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', () => irA(b.dataset.vista)));
@@ -87,11 +84,25 @@
   }
 
   // ---------- extractos ----------
-  function selectLineas(select, valor, conTodas) {
-    select.replaceChildren(
-      ...(conTodas ? [el('option', { value: '', text: 'Todas las líneas' })] : []),
-      ...LINEAS.map((l) => el('option', { value: l, text: l, selected: l === valor })),
+  // Clientes ya usados, para autocompletar y para el filtro del historial.
+  function clientesConocidos() {
+    const set = new Set([...(estado.datos.ajustes.clientes || []), ...estado.datos.extractos.map(clienteDeRegistro)].filter(Boolean));
+    return [...set].sort((a, b) => a.localeCompare(b, 'es'));
+  }
+  function pintarListaClientes() {
+    $('#lista-clientes').replaceChildren(...clientesConocidos().map((c) => el('option', { value: c })));
+    const sel = $('#h-cliente');
+    const actual = sel.value;
+    const cuenta = (c) => estado.datos.extractos.filter((x) => clienteDeRegistro(x) === c).length;
+    const sin = cuenta('');
+    sel.replaceChildren(
+      el('option', { value: '', text: 'Todos los clientes (' + estado.datos.extractos.length + ')' }),
+      el('option', { value: SIN_CLIENTE, text: '— Sin cliente (' + sin + ') —', selected: actual === SIN_CLIENTE }),
+      ...clientesConocidos().map((c) => el('option', { value: c, text: c + ' (' + cuenta(c) + ')', selected: c === actual })),
     );
+    const btn = $('#h-sin-cliente');
+    btn.hidden = !sin;
+    btn.textContent = '⚠ ' + sin + ' sin cliente';
   }
 
   function textoActual() {
@@ -123,9 +134,9 @@
         });
         campos.append(el('label', { for: id, text: etiqueta }), inp);
       });
-      const sel = el('select', { 'aria-label': 'Línea de negocio' });
-      selectLineas(sel, a.linea);
-      sel.addEventListener('change', () => { a.linea = sel.value; });
+      if (a.cliente === undefined) a.cliente = '';
+      const sel = el('input', { type: 'text', class: 'cliente' + (a.cliente ? '' : ' falta'), list: 'lista-clientes', value: a.cliente, placeholder: 'Asignar cliente…', 'aria-label': 'Cliente', title: 'Cliente al que pertenece este BL' });
+      sel.addEventListener('input', () => { a.cliente = sel.value; sel.classList.toggle('falta', !sel.value.trim()); });
       const cab = el('div', { class: 'bloque-cab' }, [
         el('b', { text: 'BL ' + (a.datos.bl || 'sin número') }),
         el('span', { class: 'flex' }),
@@ -166,7 +177,7 @@
 
   // Analiza un BL suelto o un set completo. Devuelve los BL (con su cotejo)
   // y deja en estado.documentos qué documentos trae el set.
-  function analizarTexto(texto, linea) {
+  function analizarTexto(texto) {
     const r = window.OmBL.analizarSet(texto);
     estado.documentos = r.documentos;
     return r.bls
@@ -177,7 +188,9 @@
           .filter((d) => d.tipo === 'factura' && d.datos.numero && (!d.datos.bl || d.datos.bl === b.datos.bl))
           .map((d) => d.datos.numero);
         return {
-          datos: b.datos, notas: b.notas, linea,
+          datos: b.datos, notas: b.notas,
+          // Solo el cliente que Beatriz ya asignó a este mismo BL; si no, vacío.
+          cliente: clienteDeRegistro(estado.datos.extractos.find((x) => b.datos.bl && x.datos.bl.toUpperCase() === b.datos.bl.toUpperCase()) || {}),
           exp: { factura: [...new Set(facturas)].join('+'), producto: window.OmBL.productoCorto(b.datos.descripcion) },
         };
       });
@@ -194,7 +207,7 @@
     const av = $('#bl-aviso');
     av.textContent = '';
     if (!texto.trim()) { av.textContent = 'Pega el texto del BL o suelta un archivo.'; return; }
-    const nuevos = analizarTexto(texto, $('#bl-linea').value);
+    const nuevos = analizarTexto(texto);
     if (!nuevos.length) { av.textContent = 'No encontré datos de BL en ese texto. Revisa que sea el BL y no otro documento.'; return; }
     estado.actuales = nuevos;
     const sinNumero = nuevos.filter((n) => !n.datos.bl).length;
@@ -331,16 +344,20 @@
       if (existente) {
         existente.datos = { ...a.datos };
         existente.notas = a.notas || existente.notas || [];
-        existente.linea = a.linea;
+        // La casilla ya viene con el cliente asignado; si Beatriz la vacía, el BL queda sin cliente.
+        existente.cliente = String(a.cliente || '').trim();
         existente.actualizado = Date.now();
         if (expedientes && expedientes[bl]) existente.expediente = expedientes[bl];
         actualizados++;
       } else {
-        lista.unshift({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), creado: Date.now(), linea: a.linea, datos: { ...a.datos }, notas: a.notas || [], expediente: expedientes ? expedientes[bl] : undefined });
+        lista.unshift({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), creado: Date.now(), cliente: String(a.cliente || '').trim(), datos: { ...a.datos }, notas: a.notas || [], expediente: expedientes ? expedientes[bl] : undefined });
         nuevos++;
       }
     });
     guardar({ extractos: lista });
+    const usados = estado.actuales.map((a) => String(a.cliente || '').trim()).filter(Boolean);
+    if (usados.some((c) => !(estado.datos.ajustes.clientes || []).includes(c))) guardarListaClientes([...(estado.datos.ajustes.clientes || []), ...usados]);
+    pintarListaClientes();
     if (!expedientes) aviso([nuevos && nuevos + ' guardado(s)', actualizados && actualizados + ' actualizado(s)'].filter(Boolean).join(', '));
     return true;
   }
@@ -439,13 +456,14 @@
   // ---------- historial ----------
   function pintarHistorial() {
     const q = $('#h-buscar').value.trim().toLowerCase();
-    const linea = $('#h-linea').value;
+    const cliente = $('#h-cliente').value;
     const lista = estado.datos.extractos.filter((x) =>
-      (!linea || x.linea === linea) &&
+      (!cliente || clienteDeRegistro(x) === (cliente === SIN_CLIENTE ? '' : cliente)) &&
       (!q || Object.values(x.datos).join(' ').toLowerCase().includes(q)));
     const cont = $('#h-lista');
     if (!lista.length) {
-      cont.replaceChildren(el('div', { class: 'vacio', text: estado.datos.extractos.length ? 'Nada coincide con la búsqueda.' : 'Todavía no hay extractos guardados.' }));
+      cont.replaceChildren(el('div', { class: 'vacio', text: !estado.datos.extractos.length ? 'Todavía no hay extractos guardados.'
+        : cliente === SIN_CLIENTE ? 'Todos los BL tienen cliente. 👌' : 'Nada coincide con la búsqueda.' }));
       return;
     }
     cont.replaceChildren(...lista.map((x) => el('div', { class: 'h-item' }, [
@@ -455,12 +473,12 @@
         el('div', { text: fecha(x.actualizado || x.creado) }),
       ]),
       (x.notas || []).some(([k]) => k === 'mal') ? el('span', { class: 'etq mal', text: '✖ ' + x.notas.filter(([k]) => k === 'mal').length + ' discrepancia(s)' }) : null,
-      el('span', { class: 'etq', text: x.linea }),
+      campoClienteHistorial(x),
       x.expediente ? el('button', { class: 'sec peq', text: 'Exp. ' + x.expediente.numero, title: x.expediente.nombre, onclick: async () => {
         if (!(await window.om.abrirExpediente(x.expediente.ruta))) aviso('No encuentro esa carpeta: ¿se movió o renombró?');
       } }) : null,
       el('button', { class: 'sec peq', text: 'Copiar', onclick: () => copiar(window.OmBL.formatear(x.datos, opcionesFormato())) }),
-      el('button', { class: 'sec peq', text: 'Abrir', onclick: () => { estado.actuales = [{ datos: { ...x.datos }, linea: x.linea, notas: x.notas || [] }]; estado.documentos = []; pintarExtractos(); irA('extractos'); } }),
+      el('button', { class: 'sec peq', text: 'Abrir', onclick: () => { estado.actuales = [{ datos: { ...x.datos }, cliente: clienteDeRegistro(x), notas: x.notas || [] }]; estado.documentos = []; pintarExtractos(); irA('extractos'); } }),
       el('button', { class: 'sec peq', text: 'Borrar', onclick: () => {
         if (!confirm('¿Borrar el extracto del BL ' + x.datos.bl + '?')) return;
         estado.datos.extractos = estado.datos.extractos.filter((y) => y.id !== x.id);
@@ -469,12 +487,36 @@
       } }),
     ])));
   }
+  // Cliente editable en cada fila del historial: se asigna o cambia en cualquier momento.
+  function campoClienteHistorial(x) {
+    const inp = el('input', {
+      type: 'text', class: 'cliente' + (clienteDeRegistro(x) ? '' : ' falta'), list: 'lista-clientes',
+      value: clienteDeRegistro(x), placeholder: 'Asignar cliente…', 'aria-label': 'Cliente del BL ' + x.datos.bl,
+    });
+    const confirmar = () => {
+      const nuevo = inp.value.trim();
+      if (nuevo === clienteDeRegistro(x)) return;
+      x.cliente = nuevo;
+      x.actualizado = Date.now();
+      guardar({ extractos: estado.datos.extractos });
+      if (nuevo && !(estado.datos.ajustes.clientes || []).includes(nuevo)) guardarListaClientes([...(estado.datos.ajustes.clientes || []), nuevo]);
+      pintarListaClientes();
+      aviso(nuevo ? 'BL ' + x.datos.bl + ' → ' + nuevo : 'BL ' + x.datos.bl + ' sin cliente');
+      inp.classList.toggle('falta', !nuevo);
+      // Si estás filtrando "sin cliente", el BL recién asignado sale de la lista.
+      if ($('#h-cliente').value) pintarHistorial();
+    };
+    inp.addEventListener('change', confirmar);
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
+    return inp;
+  }
+
   function csvHistorial() {
     // Separador ";" y BOM para que Excel en español lo abra con tildes y columnas bien.
     const celda = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-    const cab = ['Línea', 'Guardado', ...window.OmBL.CAMPOS.map(([, e]) => e), 'Discrepancias del set'];
+    const cab = ['Cliente', 'Guardado', ...window.OmBL.CAMPOS.map(([, e]) => e), 'Discrepancias del set'];
     const filas = estado.datos.extractos.map((x) => [
-      x.linea, fecha(x.actualizado || x.creado), ...window.OmBL.CAMPOS.map(([k]) => x.datos[k]),
+      clienteDeRegistro(x), fecha(x.actualizado || x.creado), ...window.OmBL.CAMPOS.map(([k]) => x.datos[k]),
       (x.notas || []).filter(([k]) => k === 'mal').map(([, t]) => t).join(' | '),
     ]);
     return '\ufeff' + [cab, ...filas].map((f) => f.map(celda).join(';')).join('\r\n');
@@ -485,7 +527,8 @@
     if (await window.om.guardarTexto('Om-extractos-' + hoy + '.csv', csvHistorial(), 'csv')) aviso('Exportado');
   });
   $('#h-buscar').addEventListener('input', pintarHistorial);
-  $('#h-linea').addEventListener('change', pintarHistorial);
+  $('#h-cliente').addEventListener('change', pintarHistorial);
+  $('#h-sin-cliente').addEventListener('click', () => { $('#h-cliente').value = SIN_CLIENTE; pintarHistorial(); });
 
   // ---------- chat ----------
   function pintarMensaje(m, extras) {
@@ -521,7 +564,6 @@
     '• Adjuntas el set con 📎, lo arrastras o lo pegas con Ctrl+V (PDF sueltos, RAR o ZIP) → extracto por plecas del BL, cotejo del resto y botón para guardar el expediente.',
     '• También puedes pegar el texto del BL o del set.',
     '• "whatsapp a Pedro: el contenedor llega el lunes" → mensaje listo con el saludo correcto.',
-    '• "líneas" → las 5 líneas de negocio.',
     '',
     'Para conversar de verdad, redactar o analizar, activa la IA en Ajustes.',
     'Portales, correo o enviar WhatsApp no los hago yo: eso es del Om agente.',
@@ -531,23 +573,25 @@
     const t = texto.trim();
 
     if (window.OmBL.pareceBL(t)) {
-      const lista = analizarTexto(t, LINEAS[0]);
+      const lista = analizarTexto(t);
       if (lista.length) {
         const extracto = lista.map((a) => window.OmBL.formatear(a.datos, opcionesFormato())).join('\n\n');
         const resumen = resumenSet();
         const cotejos = lista.map((a) => window.OmBL.formatearCotejo(a.notas || [])).filter(Boolean).join('\n\n');
-        const botones = LINEAS.map((l) => el('button', { class: 'sec', text: l, onclick: (ev) => {
-          lista.forEach((a) => { a.linea = l; });
-          estado.actuales = lista;
-          guardarActuales();
-          pintarExtractos();
-          ev.target.parentElement.querySelectorAll('button').forEach((b) => { if (b.textContent !== 'Copiar') b.disabled = true; });
-          añadir({ rol: 'om', texto: 'Guardado en ' + l + '. Lo tienes en Historial.' });
-        } }));
+        const botones = [
+          el('button', { class: 'pri', text: 'Guardar expediente', onclick: async () => { estado.actuales = lista; pintarExtractos(); irA('extractos'); await guardarExpediente(); } }),
+          el('button', { class: 'sec', text: 'Guardar en historial', onclick: (ev) => {
+            estado.actuales = lista;
+            if (guardarActuales()) { pintarExtractos(); ev.target.disabled = true; }
+          } }),
+          el('button', { class: 'sec', text: 'Revisar en Extractos', onclick: () => { estado.actuales = lista; pintarExtractos(); irA('extractos'); } }),
+        ];
+        const clientes = [...new Set(lista.map((a) => a.cliente).filter(Boolean))];
         const sinBL = lista.some((a) => !a.datos.bl);
         return {
           texto: (sinBL ? 'Ojo: no veo el número de BL. Revísalo en Extractos antes de guardar.\n\n' : '') +
-            (resumen ? resumen + '\n\n' : '') + extracto + (cotejos ? '\n\n' + cotejos : '') + '\n\n¿A qué línea pertenece?',
+            (resumen ? resumen + '\n\n' : '') + extracto + (cotejos ? '\n\n' + cotejos : '') +
+            '\n\nCliente: ' + (clientes.join(', ') || 'sin asignar (ponlo en Extractos o en Historial)'),
           copiable: extracto,
           extras: sinBL ? [] : botones,
         };
@@ -564,7 +608,6 @@
       return { texto: 'Dame el texto así: whatsapp a Pedro: el contenedor llega el lunes' };
     }
 
-    if (/^l[ií]neas?$/i.test(t)) return { texto: LINEAS.map((l, i) => i + 1 + '. ' + l).join('\n') };
     if (/^(ayuda|help|\?|qu[eé] haces)/i.test(t)) return { texto: AYUDA };
     if (/\b(portal|correo|e-?mail|env[ií]a|manda|sube|descarga|entra)\b/i.test(t)) {
       return { texto: 'Eso es operativo y desde aquí no llego: ni portales, ni correo, ni WhatsApp. Pídeselo al Om agente.' };
@@ -629,7 +672,6 @@
     espera.classList.add('escribiendo');
     espera.textContent = 'Leyendo el set…';
     try {
-      $('#bl-linea').value = LINEAS[0];
       const ok = await leerArchivos(lista);
       espera.remove();
       const nota = $('#bl-aviso').textContent.trim();
@@ -640,7 +682,8 @@
       const resumen = resumenSet();
       const extracto = textoActual();
       const cotejos = estado.actuales.map((a) => window.OmBL.formatearCotejo(a.notas || [])).filter(Boolean).join('\n\n');
-      const texto = [nota, resumen, extracto, cotejos].filter(Boolean).join('\n\n');
+      const clientes = [...new Set(estado.actuales.map((x) => x.cliente).filter(Boolean))];
+      const texto = [nota, resumen, extracto, cotejos, 'Cliente: ' + (clientes.join(', ') || 'sin asignar (ponlo en Extractos o en Historial)')].filter(Boolean).join('\n\n');
       añadir({ rol: 'om', texto, copiable: extracto, ts: Date.now() }, [
         el('button', { class: 'pri', text: 'Guardar expediente', onclick: async () => { irA('extractos'); await guardarExpediente(); } }),
         el('button', { class: 'sec', text: 'Revisar en Extractos', onclick: () => irA('extractos') }),
@@ -701,6 +744,58 @@
     pintarAjustes(); pintarModo();
   });
   $('#aj-carpeta').addEventListener('click', () => window.om.abrirCarpetaDatos());
+
+  // ---------- clientes (Ajustes) ----------
+  function guardarListaClientes(lista) {
+    estado.datos.ajustes.clientes = [...new Set(lista.map((c) => c.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+    guardar({ ajustes: { clientes: estado.datos.ajustes.clientes } });
+  }
+
+  function pintarClientes() {
+    const cont = $('#aj-clientes');
+    const lista = clientesConocidos();
+    if (!lista.length) { cont.replaceChildren(el('p', { class: 'tenue', text: 'Aún no hay clientes.' })); return; }
+    cont.replaceChildren(...lista.map((c) => {
+      const n = estado.datos.extractos.filter((x) => clienteDeRegistro(x) === c).length;
+      const inp = el('input', { type: 'text', value: c, 'aria-label': 'Nombre del cliente ' + c });
+      const renombrar = () => {
+        const nuevo = inp.value.trim();
+        if (!nuevo || nuevo === c) { inp.value = c; return; }
+        const yaExiste = clientesConocidos().includes(nuevo);
+        if (yaExiste && !confirm('«' + nuevo + '» ya existe. ¿Unir «' + c + '» con él? Sus BL pasarán a «' + nuevo + '».')) { inp.value = c; return; }
+        estado.datos.extractos.forEach((x) => { if (clienteDeRegistro(x) === c) { x.cliente = nuevo; x.actualizado = Date.now(); } });
+        guardar({ extractos: estado.datos.extractos });
+        guardarListaClientes((estado.datos.ajustes.clientes || []).filter((y) => y !== c).concat(nuevo));
+        aviso('«' + c + '» → «' + nuevo + '»' + (n ? ' en ' + n + ' BL' : ''));
+        pintarClientes(); pintarListaClientes();
+      };
+      inp.addEventListener('change', renombrar);
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
+      return el('div', { class: 'cliente-fila' }, [
+        inp,
+        el('span', { class: 'tenue', text: n + ' BL' }),
+        el('button', { class: 'sec peq', text: 'Ver BL', disabled: !n, onclick: () => { irA('historial'); $('#h-cliente').value = c; pintarHistorial(); } }),
+        el('button', { class: 'sec peq', text: 'Quitar', onclick: () => {
+          if (n && !confirm('¿Quitar «' + c + '»? Sus ' + n + ' BL quedarán sin cliente.')) return;
+          estado.datos.extractos.forEach((x) => { if (clienteDeRegistro(x) === c) { x.cliente = ''; x.actualizado = Date.now(); } });
+          guardar({ extractos: estado.datos.extractos });
+          guardarListaClientes((estado.datos.ajustes.clientes || []).filter((y) => y !== c));
+          aviso('Cliente «' + c + '» quitado');
+          pintarClientes(); pintarListaClientes();
+        } }),
+      ]);
+    }));
+  }
+  $('#aj-cliente-nuevo-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const nuevo = $('#aj-cliente-nuevo').value.trim();
+    if (!nuevo) return;
+    if (clientesConocidos().includes(nuevo)) { aviso('«' + nuevo + '» ya está en la lista'); return; }
+    guardarListaClientes([...(estado.datos.ajustes.clientes || []), nuevo]);
+    $('#aj-cliente-nuevo').value = '';
+    aviso('Cliente «' + nuevo + '» añadido');
+    pintarClientes(); pintarListaClientes();
+  });
   $('#aj-exp-elegir').addEventListener('click', async () => {
     const ruta = await window.om.elegirCarpetaExpedientes();
     if (!ruta) return;
@@ -722,8 +817,7 @@
   // ---------- arranque ----------
   (async function iniciar() {
     estado.datos = await window.om.leer();
-    selectLineas($('#bl-linea'), LINEAS[0]);
-    selectLineas($('#h-linea'), '', true);
+    pintarListaClientes();
     pintarModo();
     pintarAjustes();
     pintarExtractos();

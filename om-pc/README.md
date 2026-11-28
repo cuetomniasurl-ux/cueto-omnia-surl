@@ -11,6 +11,17 @@ Aplicación de escritorio de Om para Beatriz Aguila Cueto.
 | **Historial** | Extractos guardados en el PC, clasificados por línea de negocio, con buscador. Exporta todo a Excel (CSV). |
 | **Ajustes** | Pleca, ocultar campos vacíos, clave de IA (cifrada con Windows), copia de seguridad y recuperación. |
 
+## Novedades 1.6: clientes en lugar de líneas de negocio
+
+- Se quita la clasificación por línea de negocio.
+- **El cliente lo asignas tú.** Nunca se rellena solo. Un BL sin cliente queda pendiente y se lo pones cuando quieras:
+  - en **Extractos**, en la casilla de cada BL;
+  - en **Historial**, en la casilla de cada fila (se guarda al salir de ella).
+- **Historial:** filtro por cliente con el número de BL de cada uno, filtro **"Sin cliente"** y aviso **⚠ N sin cliente** para completar los pendientes.
+- **Ajustes → Clientes:** añadir, renombrar (corrige todos sus BL; si el nombre ya existe, los une) y quitar (sus BL quedan sin cliente).
+- Al reabrir un BL que ya tiene cliente (por ejemplo, un set corregido), aparece con el suyo y se puede cambiar o vaciar.
+- La exportación a Excel trae la columna "Cliente".
+
 ## Novedades 1.5: adjuntar en el chat
 
 - Botón **📎** en el chat de Om. También puedes **arrastrar** los archivos a cualquier parte de la ventana o **pegarlos con Ctrl+V** después de copiarlos en el Explorador de Windows.

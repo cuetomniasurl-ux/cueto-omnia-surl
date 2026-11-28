@@ -46,11 +46,10 @@
         </div>
         <textarea id="bl-texto" placeholder="…o pega aquí el texto del BL o del set completo. Si hay varios BL, se separan solos."></textarea>
         <div class="fila">
-          <label class="campo">Línea de negocio
-            <select id="bl-linea"></select>
-          </label>
+          <span class="flex tenue">El cliente lo asignas tú en cada BL (o más tarde, en Historial).</span>
           <button class="pri" id="bl-analizar">Sacar extracto</button>
         </div>
+        <datalist id="lista-clientes"></datalist>
         <p class="aviso" id="bl-aviso"></p>
       </div>
       <div class="panel salida">
@@ -69,10 +68,11 @@
 
   <!-- HISTORIAL -->
   <section class="vista" id="vista-historial">
-    <header class="cab"><h1>Historial</h1><p>Extractos guardados en este PC.</p><button class="sec peq" id="h-csv">Exportar a Excel</button></header>
+    <header class="cab"><h1>Historial</h1><p>Extractos guardados en este PC. Escribe el cliente de cada BL en su casilla; se guarda al salir de ella.</p><button class="sec peq" id="h-csv">Exportar a Excel</button></header>
     <div class="fila filtros">
       <input type="search" id="h-buscar" placeholder="Buscar BL, contenedor, consignatario…">
-      <select id="h-linea"><option value="">Todas las líneas</option></select>
+      <select id="h-cliente" aria-label="Filtrar por cliente"><option value="">Todos los clientes</option></select>
+      <button class="sec peq alerta" id="h-sin-cliente" hidden></button>
     </div>
     <div id="h-lista" class="historial"></div>
   </section>
@@ -86,6 +86,14 @@
         <input id="aj-separador" type="text">
       </label>
       <label class="check"><input type="checkbox" id="aj-vacios"> Ocultar campos vacíos en el extracto</label>
+
+      <h2>Clientes</h2>
+      <p class="tenue">Tu lista de clientes. Renombrar corrige el nombre en todos sus BL; quitar deja esos BL sin cliente. El cliente de cada BL se asigna en Extractos o en Historial.</p>
+      <form class="fila" id="aj-cliente-nuevo-form">
+        <input type="text" id="aj-cliente-nuevo" placeholder="Nuevo cliente…" aria-label="Nuevo cliente">
+        <button class="pri" type="submit">Añadir</button>
+      </form>
+      <div id="aj-clientes" class="clientes"></div>
 
       <h2>Expedientes</h2>
       <p class="tenue">Cada set se guarda en su propia carpeta: <i>001 - BL … - FAC … - producto - buque viaje</i>, con el número siguiente a los que ya hay. Si llega un set corregido de un BL que ya tiene expediente, se sustituye en su carpeta: los archivos viejos que puso Om van a la Papelera y los que añadiste tú a mano se respetan.</p>
