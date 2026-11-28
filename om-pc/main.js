@@ -150,6 +150,33 @@ ipcMain.handle('archivo:descomprimir', async (_e, ruta) => {
 
 ipcMain.handle('carpeta:datos', () => shell.showItemInFolder(ARCHIVO()));
 
+// ---------- Reportes en PDF ----------
+// La pantalla manda el HTML del reporte; aquí se imprime a PDF (sin JavaScript) y se guarda donde diga Beatriz.
+ipcMain.handle('pdf:guardar', async (e, { nombre, html, horizontal }) => {
+  const padre = BrowserWindow.fromWebContents(e.sender);
+  const destino = await dialog.showSaveDialog(padre, { defaultPath: nombre || 'Reporte Om.pdf', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+  if (destino.canceled || !destino.filePath) return false;
+  const logo = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'build', 'icon.png')).toString('base64');
+  const tmp = path.join(app.getPath('temp'), 'om-reporte-' + Date.now() + '.html');
+  fs.writeFileSync(tmp, String(html).replace('{{LOGO}}', logo), 'utf8');
+  const win = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true, contextIsolation: true } });
+  try {
+    await win.loadFile(tmp);
+    const pdf = await win.webContents.printToPDF({
+      pageSize: 'A4', landscape: !!horizontal, printBackground: true,
+      margins: { top: 0.5, bottom: 0.6, left: 0.5, right: 0.5 },
+      displayHeaderFooter: true, headerTemplate: '<span></span>',
+      footerTemplate: '<div style="font-size:8px;color:#5f6b7a;width:100%;text-align:center;font-family:Segoe UI,Arial">Om · Cueto Omnia SURL — página <span class="pageNumber"></span> de <span class="totalPages"></span></div>',
+    });
+    fs.writeFileSync(destino.filePath, pdf);
+    shell.openPath(destino.filePath);
+    return true;
+  } finally {
+    if (!win.isDestroyed()) win.destroy();
+    fs.rmSync(tmp, { force: true });
+  }
+});
+
 // ---------- Archivo del seguimiento (artefacto de Claude) ----------
 // Beatriz elige el archivo una vez; «Actualizar» lo lee. Solo se lee ese archivo.
 ipcMain.handle('seguimiento:elegir', async (e) => {

@@ -885,7 +885,18 @@
 
   // ---------- arranque ----------
   // Para la pantalla de Cuentas por pagar (renderer/cuentas.js).
-  window.OmApp = { estado, el, $, aviso, copiar, guardar, irA, dinero, porcentaje, clienteDeRegistro, clientesConocidos };
+  // Lo que se ve en Historial (con sus filtros), para el reporte PDF.
+  function historialFiltrado() {
+    const q = $('#h-buscar').value.trim().toLowerCase();
+    const cliente = $('#h-cliente').value;
+    const lista = estado.datos.extractos.filter((x) =>
+      (!cliente || clienteDeRegistro(x) === (cliente === SIN_CLIENTE ? '' : cliente)) &&
+      (!q || Object.values(x.datos).join(' ').toLowerCase().includes(q)));
+    const filtros = [cliente ? 'Cliente: ' + (cliente === SIN_CLIENTE ? 'sin cliente' : cliente) : '', q ? 'Búsqueda: «' + q + '»' : ''].filter(Boolean);
+    return { lista, filtros };
+  }
+
+  window.OmApp = { estado, el, $, aviso, copiar, guardar, irA, dinero, porcentaje, clienteDeRegistro, clientesConocidos, historialFiltrado, resumenSet: () => resumenSet(), fecha };
 
   (async function iniciar() {
     estado.datos = await window.om.leer();

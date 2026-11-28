@@ -219,5 +219,17 @@
     return desglose.length;
   }
 
-  window.OmContenedores = { pintar, registrarLlegadaBL };
+  function reporte() {
+    const q = $('#ct-buscar').value.trim().toUpperCase();
+    const est = $('#ct-estado').value;
+    const cli = $('#ct-cliente').value;
+    const visibles = lista().filter((c) => {
+      const reg = registroBL(c.bl);
+      return (!q || c.bl.includes(q) || c.codigo.includes(q)) && (!est || K.estadoDe(c.pasos) === est) && (!cli || (reg && A.clienteDeRegistro(reg) === cli));
+    });
+    const filtros = [est ? 'Estado: ' + K.ESTADOS[est] : '', cli ? 'Cliente: ' + cli : '', q ? 'Búsqueda: «' + q + '»' : ''].filter(Boolean);
+    return { visibles, filtros, registroBL, fechaHora };
+  }
+
+  window.OmContenedores = { pintar, registrarLlegadaBL, reporte };
 })();

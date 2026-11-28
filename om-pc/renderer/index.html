@@ -39,7 +39,7 @@
 
   <!-- EXTRACTOS -->
   <section class="vista" id="vista-extractos">
-    <header class="cab"><h1>Extractos de BL</h1><p>Pega o suelta el BL o el set completo (factura, packing list, certificados…). El extracto sale del BL y el resto se coteja contra él.</p></header>
+    <header class="cab"><h1>Extractos de BL</h1><p>Pega o suelta el BL o el set completo (factura, packing list, certificados…). El extracto sale del BL y el resto se coteja contra él.</p><button class="sec peq" data-pdf="extractos">📄 PDF</button></header>
     <div class="extractos">
       <div class="panel entrada">
         <div class="soltar" id="soltar">
@@ -71,7 +71,7 @@
 
   <!-- HISTORIAL -->
   <section class="vista" id="vista-historial">
-    <header class="cab"><h1>Historial</h1><p>Extractos guardados en este PC. Escribe el cliente de cada BL en su casilla; se guarda al salir de ella.</p><button class="sec peq" id="h-csv">Exportar a Excel</button></header>
+    <header class="cab"><h1>Historial</h1><p>Extractos guardados en este PC. Escribe el cliente de cada BL en su casilla; se guarda al salir de ella.</p><button class="sec peq" id="h-csv">Exportar a Excel</button><button class="sec peq" data-pdf="historial">📄 PDF</button></header>
     <div class="fila filtros">
       <input type="search" id="h-buscar" placeholder="Buscar BL, contenedor, consignatario…">
       <select id="h-cliente" aria-label="Filtrar por cliente"><option value="">Todos los clientes</option></select>
@@ -87,6 +87,7 @@
       <button class="sec peq" id="cal-pedir">📋 Pedir parte a Claude</button>
       <button class="sec peq" id="cal-pegar">📥 Pegar parte</button>
       <button class="pri" id="cal-actualizar">⟳ Actualizar</button>
+      <button class="sec peq" data-pdf="calendario">📄 PDF</button>
     </header>
     <p class="cal-estado" id="cal-estado"></p>
     <div class="cal-alerta" id="cal-alerta-sinset" hidden></div>
@@ -144,7 +145,7 @@
 
   <!-- CONTENEDORES -->
   <section class="vista" id="vista-contenedores">
-    <header class="cab"><h1>Contenedores</h1><p>Añade un BL y anota por contenedor la llegada a patio, liberación, extracción y devolución. Om calcula los tiempos entre pasos.</p><button class="sec peq" id="ct-csv">Exportar a Excel</button></header>
+    <header class="cab"><h1>Contenedores</h1><p>Añade un BL y anota por contenedor la llegada a patio, liberación, extracción y devolución. Om calcula los tiempos entre pasos.</p><button class="sec peq" id="ct-csv">Exportar a Excel</button><button class="sec peq" data-pdf="contenedores">📄 PDF</button></header>
     <div class="panel ct-añadir">
       <div class="fila">
         <label class="campo">BL<input type="text" id="ct-bl" list="ct-lista-bl" placeholder="Número de BL (del historial o nuevo)"></label>
@@ -173,7 +174,7 @@
 
   <!-- CUENTAS POR PAGAR -->
   <section class="vista" id="vista-cuentas">
-    <header class="cab"><h1>Cuentas por pagar</h1><p>Por cada BL se debe a la importadora CIF × %. Añade saldos iniciales u otras cuentas, sube el comprobante de cada pago y Om lo rebaja de lo que cubre.</p><button class="sec peq" id="cu-csv">Exportar a Excel</button></header>
+    <header class="cab"><h1>Cuentas por pagar</h1><p>Por cada BL se debe a la importadora CIF × %. Añade saldos iniciales u otras cuentas, sube el comprobante de cada pago y Om lo rebaja de lo que cubre.</p><button class="sec peq" id="cu-csv">Exportar a Excel</button><button class="sec peq" data-pdf="cuentas">📄 PDF</button></header>
     <div id="cu-resumen" class="cu-resumen"></div>
     <div class="cu-cuerpo">
       <div class="cu-izq">
@@ -331,5 +332,6 @@
 <script src="importar-logica.js"></script>
 <script src="calendario-logica.js"></script>
 <script src="calendario.js"></script>
+<script src="reportes.js"></script>
 </body>
 </html>

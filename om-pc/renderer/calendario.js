@@ -348,5 +348,13 @@
   $('#bk-añadir').addEventListener('click', añadirBooking);
   $('#cal-nuevo-booking').addEventListener('click', () => { $('#bk-panel').open = true; $('#bk-panel').scrollIntoView({ behavior: 'smooth' }); $('#bk-numero').focus(); });
 
-  window.OmCalendario = { pintar };
+  function reporte() {
+    return {
+      lista: todos(), mes: est.mes, fh,
+      bookings: bookings().map((b) => ({ ...b, blSet: blDeBooking(b), bv: buqueDeBooking(b) })),
+      ultima: datos().ultimaActualizacion,
+    };
+  }
+
+  window.OmCalendario = { pintar, reporte };
 })();

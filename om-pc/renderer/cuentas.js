@@ -411,5 +411,19 @@
   zonaDd.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); facturaDeuda(e.dataTransfer.files); });
   modoDeuda();
 
-  window.OmCuentas = { pintar, recibir };
+  function reporte() {
+    const todas = cuentas();
+    const cliente = $('#cu-cliente').value;
+    const est = $('#cu-estado').value;
+    const q = $('#cu-buscar').value.trim().toUpperCase();
+    const filas = todas.filter((c) =>
+      (!cliente || (cliente === '__sin__' ? !c.cliente : c.cliente === cliente)) &&
+      (!est || (est === 'debe' ? (c.estado === 'pendiente' || c.estado === 'parcial') : c.estado === est)) &&
+      (!q || c.nombre.toUpperCase().includes(q) || (c.acreedor || '').toUpperCase().includes(q) || (c.factura || '').toUpperCase().includes(q)));
+    const nombresEstado = { debe: 'Con saldo', pendiente: 'Pendiente', parcial: 'Parcial', pagado: 'Pagado', 'sin-cif': 'Sin CIF' };
+    const filtros = [cliente ? 'Cliente: ' + (cliente === '__sin__' ? 'sin cliente' : cliente) : '', est ? 'Estado: ' + nombresEstado[est] : '', q ? 'Búsqueda: «' + q + '»' : ''].filter(Boolean);
+    return { filas, totales: L.totales(filas, filtros.length ? [] : datos().pagos), pagos: datos().pagos, filtros, ESTADOS, fechaCorta };
+  }
+
+  window.OmCuentas = { pintar, recibir, reporte };
 })();
