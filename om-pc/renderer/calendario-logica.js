@@ -121,7 +121,7 @@
   }
 
   // ================= PARTE DE CLAUDE =================
-  // Beatriz pide el seguimiento a Claude (Om agente) y pega aquí su parte por plecas.
+  // Beatriz pide el seguimiento a Claude y pega aquí su parte por plecas.
   const SIN_DATO = /^(—|-+|n\/?a|no consta|sin dato|sin datos|pendiente|desconocid[oa]|null|ninguno|no hay|sin manifiesto)\.?$/i;
   const ETIQUETAS_PARTE = [
     ['buque', /^buque$/i], ['viaje', /^viaje$/i], ['booking', /^booking$/i],
@@ -191,7 +191,7 @@
       ((v.bls || []).length ? ' · BL ' + v.bls.map((b) => b.bl).join(', ') : ''));
     const lb = bookings.map((b) => '- Booking ' + b.numero + (b.naviera ? ' (' + b.naviera + ')' : '') + (b.buque ? ' · asignado a ' + b.buque + (b.viaje ? ' / ' + b.viaje : '') : ' · sin buque conocido'));
     return [
-      'Om, necesito el parte de buques para la app (' + ahora + ').',
+      'Claude, necesito el parte de buques para la app Om (' + ahora + ').',
       '',
       'BUQUES / VIAJES CON CARGA:',
       ...(lv.length ? lv : ['(ninguno)']),

@@ -112,7 +112,7 @@ La compilación ya no es automática. Cuando se pide una versión nueva, se sube
 - Ajustes → **Hacer copia de seguridad / Recuperar copia**. Al recuperar se suman extractos; si un BL está repetido, se queda el más reciente.
 - El icono de Om aparece en el propio `.exe` y en la barra de tareas.
 
-Qué no hace: entrar a portales, enviar WhatsApp o correo. Eso es del Om agente.
+Qué no hace: entrar a portales, enviar WhatsApp o correo. Eso es dClaude.
 
 ## Descargar el instalador
 

@@ -1,7 +1,7 @@
 'use strict';
 // Om para PC — proceso principal de Electron.
 // Guarda todo en el PC de Beatriz (carpeta de datos de la app). No usa ninguna API de pago:
-// el seguimiento de buques lo hace Claude (Om agente) y Beatriz pega aquí su parte.
+// el seguimiento de buques lo hace Claude y Beatriz pega aquí su parte.
 
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const fs = require('node:fs');

@@ -617,7 +617,7 @@
     '• "whatsapp a Pedro: el contenedor llega el lunes" → mensaje listo con el saludo correcto.',
     '',
     'Seguimiento de buques: en el Calendario, «Pedir parte a Claude» y luego «Pegar parte».',
-    'Portales, correo o enviar WhatsApp no los hago yo: eso es del Om agente.',
+    'Portales, correo o enviar WhatsApp no los hago yo: eso es dClaude.',
   ].join('\n');
 
   function respuestaLocal(texto) {
@@ -661,7 +661,7 @@
 
     if (/^(ayuda|help|\?|qu[eé] haces)/i.test(t)) return { texto: AYUDA };
     if (/\b(portal|correo|e-?mail|env[ií]a|manda|sube|descarga|entra)\b/i.test(t)) {
-      return { texto: 'Eso es operativo y desde aquí no llego: ni portales, ni correo, ni WhatsApp. Pídeselo al Om agente.' };
+      return { texto: 'Eso es operativo y desde aquí no llego: ni portales, ni correo, ni WhatsApp. Pídeselo al Claude.' };
     }
     if (/^(hola|buen[oa]s)/i.test(t)) return { texto: saludo('Beatriz') + '. ¿Qué BL tenemos hoy?' };
     return { texto: 'En modo local no entiendo texto libre; no voy a fingir que sí. Pega un BL, adjunta un set, pide "whatsapp a [Nombre]: texto" o escribe "ayuda".' };

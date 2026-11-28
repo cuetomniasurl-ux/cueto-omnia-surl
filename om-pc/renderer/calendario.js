@@ -1,5 +1,5 @@
 /* Om — pantalla del Calendario de buques (salidas y llegadas) y bookings en seguimiento.
- * Reglas en calendario-logica.js. Sin APIs: el seguimiento lo hace Claude (Om agente); la app le prepara
+ * Reglas en calendario-logica.js. Sin APIs: el seguimiento lo hace Claude; la app le prepara
  * el pedido y luego lee el parte que Beatriz pega, aplica las reglas y guarda el historial.
  */
 (function () {
