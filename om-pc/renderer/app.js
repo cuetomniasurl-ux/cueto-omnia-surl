@@ -136,7 +136,7 @@
       });
       if (a.cliente === undefined) a.cliente = '';
       const sel = el('input', { type: 'text', class: 'cliente' + (a.cliente ? '' : ' falta'), list: 'lista-clientes', value: a.cliente, placeholder: 'Asignar cliente…', 'aria-label': 'Cliente', title: 'Cliente al que pertenece este BL' });
-      sel.addEventListener('input', () => { a.cliente = sel.value; sel.classList.toggle('falta', !sel.value.trim()); });
+      sel.addEventListener('input', () => { a.cliente = sel.value; sel.classList.toggle('falta', !sel.value.trim()); if (a.repintarCarpeta) a.repintarCarpeta(); });
       const cab = el('div', { class: 'bloque-cab' }, [
         el('b', { text: 'BL ' + (a.datos.bl || 'sin número') }),
         el('span', { class: 'flex' }),
@@ -158,8 +158,11 @@
       a.exp = a.exp || { factura: '', producto: window.OmBL.productoCorto(a.datos.descripcion) };
       const carpeta = el('div', { class: 'carpeta' });
       const pintarCarpeta = () => {
-        carpeta.textContent = '📁 ### - ' + ['BL ' + (a.datos.bl || '?'), a.exp.factura && 'FAC ' + a.exp.factura, a.exp.producto,
-          [a.datos.buque, a.datos.viaje].filter(Boolean).join(' ')].filter(Boolean).join(' - ');
+        const nav = String(a.datos.naviera || '').trim().toUpperCase().split(' ')[0];
+        let buque = String(a.datos.buque || '').trim().toUpperCase();
+        if (nav && buque.startsWith(nav + ' ')) buque = buque.slice(nav.length + 1);
+        carpeta.textContent = '📁 #### ' + ['BL ' + (a.datos.bl || '?'), a.exp.producto, a.cliente, a.exp.factura, buque, a.datos.viaje]
+          .map((x) => String(x || '').trim().toUpperCase()).filter(Boolean).join(' ') + '  (si ya hay carpeta de este BL, se usa esa)';
       };
       const campoExp = (k, etiqueta) => {
         const id = 'e' + i + '-' + k;
@@ -168,6 +171,7 @@
         return [el('label', { for: id, text: etiqueta }), inp];
       };
       pintarCarpeta();
+      a.repintarCarpeta = pintarCarpeta;
       const exp = el('div', { class: 'expediente' }, [...campoExp('factura', 'Factura'), ...campoExp('producto', 'Producto'), carpeta]);
       // El nombre de carpeta se actualiza también al corregir BL, buque o viaje.
       campos.addEventListener('input', pintarCarpeta);
@@ -424,6 +428,88 @@
     return true;
   }
 
+  // Datos del set guardado en la carpeta: sus PDF (o el extracto que dejó Om, o el historial).
+  async function setGuardado(c) {
+    const textos = [];
+    let extracto = null;
+    for (const p of c.pdfs || []) {
+      if (p.texto != null) { extracto = p.texto; continue; }
+      try { textos.push(await window.OmPDF.textoDePDF(p.datos)); } catch { /* PDF ilegible: se ignora */ }
+    }
+    if (textos.length) {
+      const r = window.OmBL.analizarSet(textos.join('\n\f\n'));
+      const b = r.bls.find((x) => String(x.datos.bl).toUpperCase() === c.bl) || r.bls[0];
+      if (b) return { datos: b.datos, documentos: r.documentos, fuente: 'los PDF de la carpeta' };
+    }
+    if (extracto) return { datos: window.OmBL.leerExtractoGuardado(extracto), documentos: [], fuente: 'el extracto guardado' };
+    const h = estado.datos.extractos.find((x) => String(x.datos.bl).toUpperCase() === c.bl);
+    if (h) return { datos: h.datos, documentos: [], fuente: 'el historial' };
+    return null;
+  }
+
+  // Ventana de comparación: diferencias de datos y archivos, con casillas para elegir qué va a la Papelera.
+  async function compararConGuardado(lista) {
+    const secciones = [];
+    const casillas = [];
+    for (const c of lista) {
+      const a = estado.actuales.find((x) => String(x.datos.bl).trim().toUpperCase() === c.bl);
+      const viejo = await setGuardado(c);
+      const difs = viejo ? window.OmBL.diferencias(viejo, { datos: a ? a.datos : {}, documentos: estado.documentos || [] }) : null;
+      const nuevosPorNombre = new Map((c.nuevos || []).map((n) => [n.nombre.toUpperCase(), n]));
+      const hashesNuevos = new Set((c.nuevos || []).map((n) => n.hash));
+      const filas = (c.existentes || []).map((f) => {
+        const mismoNombre = nuevosPorNombre.get(f.nombre.toUpperCase());
+        const identico = hashesNuevos.has(f.hash);
+        const esExtracto = /^Extracto BL .*\.txt$/i.test(f.nombre);
+        let estadoTxt; let marcar = false; let editable = true;
+        if (identico) { estadoTxt = 'igual que en el set nuevo: se deja'; editable = false; }
+        else if (esExtracto) { estadoTxt = 'se actualiza con el extracto nuevo'; editable = false; }
+        else if (mismoNombre) { estadoTxt = 'el set nuevo trae otra versión'; marcar = true; }
+        else if (f.deOm) { estadoTxt = 'lo puso Om con el set anterior'; marcar = true; }
+        else { estadoTxt = 'solo está en la carpeta'; }
+        const chk = el('input', { type: 'checkbox', checked: marcar, disabled: !editable });
+        if (editable) casillas.push({ bl: c.bl, nombre: f.nombre, chk });
+        return el('label', { class: 'cmp-fila' + (editable ? '' : ' tenue') }, [chk, el('span', { text: f.nombre }), el('span', { class: 'cmp-estado', text: estadoTxt })]);
+      });
+      const nuevos = (c.nuevos || []).map((n) => {
+        const igual = (c.existentes || []).find((f) => f.hash === n.hash);
+        const pisa = (c.existentes || []).find((f) => f.nombre.toUpperCase() === n.nombre.toUpperCase());
+        return el('div', { class: 'cmp-fila' }, [el('span', { text: '➕' }), el('span', { text: n.nombre }),
+          el('span', { class: 'cmp-estado', text: igual ? 'ya está igual en la carpeta' : pisa ? 'versión nueva de ' + pisa.nombre : 'archivo nuevo' })]);
+      });
+      secciones.push(el('div', { class: 'cmp-bl' }, [
+        el('h3', { text: 'BL ' + c.bl + ' · ' + c.carpeta.nombre }),
+        el('h4', { text: 'Qué cambia respecto a lo guardado' + (viejo ? ' (según ' + viejo.fuente + ')' : '') }),
+        !viejo ? el('p', { class: 'tenue', text: 'No pude leer el set guardado (sin PDF con texto): compara los archivos abajo.' })
+          : difs.length ? el('table', { class: 'ct-tabla cmp-difs' }, [
+            el('thead', {}, [el('tr', {}, [el('th', { text: 'Dato' }), el('th', { text: 'Guardado' }), el('th', { text: 'Set nuevo' })])]),
+            el('tbody', {}, difs.map((d) => el('tr', {}, [el('td', { text: d.campo }), el('td', { class: 'cmp-antes', text: d.antes }), el('td', { class: 'cmp-ahora', text: d.ahora })]))),
+          ]) : el('p', { class: 'nota ok', text: '✔ Los datos del BL y de la factura son iguales a los guardados.' }),
+        el('h4', { text: 'Archivos en la carpeta (marca los que van a la Papelera)' }),
+        ...(filas.length ? filas : [el('p', { class: 'tenue', text: 'La carpeta está vacía.' })]),
+        nuevos.length ? el('h4', { text: 'Archivos del set nuevo' }) : null,
+        ...nuevos,
+      ]));
+    }
+    return new Promise((resolver) => {
+      const cerrar = (valor) => { fondo.remove(); resolver(valor); };
+      const fondo = el('div', { class: 'modal-fondo' }, [el('div', { class: 'modal panel' }, [
+        el('h2', { class: 'cu-h2', text: 'Este BL ya tiene carpeta: compara antes de sustituir' }),
+        el('p', { class: 'tenue', text: 'Lo que no marques se queda. Si el set nuevo trae un archivo con el mismo nombre y no marcas el viejo, el nuevo se guarda como «(nuevo)». Lo que va a la Papelera se puede restaurar.' }),
+        ...secciones,
+        el('div', { class: 'fila modal-botones' }, [
+          el('button', { class: 'pri', text: 'Sustituir en esa carpeta', onclick: () => {
+            const dec = {};
+            lista.forEach((c) => { dec[c.bl] = { quitar: casillas.filter((x) => x.bl === c.bl && x.chk.checked).map((x) => x.nombre) }; });
+            cerrar(dec);
+          } }),
+          el('button', { class: 'sec', text: 'Cancelar', onclick: () => cerrar(null) }),
+        ]),
+      ])]);
+      document.body.appendChild(fondo);
+    });
+  }
+
   async function guardarExpediente() {
     const av = $('#bl-aviso');
     if (estado.actuales.some((a) => !String(a.datos.bl || '').trim())) { aviso('Falta el número de BL en algún bloque'); return; }
@@ -432,18 +518,25 @@
       bl: a.datos.bl.trim().toUpperCase(),
       factura: (a.exp && a.exp.factura || '').trim(),
       producto: (a.exp && a.exp.producto || '').trim(),
-      buque: a.datos.buque, viaje: a.datos.viaje,
+      cliente: String(a.cliente || '').trim(),
+      buque: a.datos.buque, naviera: a.datos.naviera, viaje: a.datos.viaje,
       extracto: window.OmBL.formatear(a.datos, opcionesFormato()),
       cotejo: window.OmBL.formatearCotejo(a.notas || []),
     }));
     const pedido = { items, archivoRuta: estado.archivoSet || '', textoSet: $('#bl-texto').value };
-    let r = await window.om.guardarExpediente(pedido);
-    if (r.conflictos) {
-      const lista = r.conflictos.map((c) => '• ' + c.nombre).join('\n');
-      const ok = confirm('Ya existe expediente para este BL:\n\n' + lista +
-        '\n\n¿Es un set corregido? Si aceptas, se sustituye en esa carpeta: los archivos viejos que puso Om van a la Papelera y se guardan los nuevos. Lo que añadiste tú a mano no se toca.');
-      if (!ok) return;
-      r = await window.om.guardarExpediente({ ...pedido, sustituir: true });
+    // ¿Ya hay carpeta de alguno de estos BL? Se compara con lo guardado y decide Beatriz.
+    const cmp = await window.om.compararExpediente({ items, archivoRuta: pedido.archivoRuta });
+    if (cmp.error) { av.textContent = cmp.error; return; }
+    let r;
+    const conCarpeta = cmp.items.filter((x) => x.carpeta);
+    if (conCarpeta.length) {
+      av.textContent = 'Comparando con lo que ya está guardado…';
+      const decisiones = await compararConGuardado(conCarpeta);
+      av.textContent = '';
+      if (!decisiones) { aviso('No se ha guardado nada'); return; }
+      r = await window.om.guardarExpediente({ ...pedido, sustituir: true, decisiones });
+    } else {
+      r = await window.om.guardarExpediente(pedido);
     }
     if (r.error) { av.textContent = r.error; return; }
     const porBL = {};

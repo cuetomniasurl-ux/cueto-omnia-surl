@@ -219,3 +219,17 @@ console.log('OK: set maquetado (factura, PL y oferta)');
   assert.strictEqual(r2.bls[0].datos.pesoNeto, '26.308,8 KG (según lista de empaque)');
   console.log('OK: peso neto');
 }
+
+// Diferencias entre el set guardado y el nuevo.
+{
+  const viejo = { datos: { bl: 'SMLU1', buque: 'SEABOARD LEGEND', pesoBruto: '26808.80 KG' }, documentos: [{ tipo: 'factura', nombre: 'Factura comercial', datos: { numero: '100633', total: 'USD 27,130.52' } }] };
+  const nuevo = { datos: { bl: 'SMLU1', buque: 'SEABOARD  legend', pesoBruto: '26900 KG' }, documentos: [{ tipo: 'factura', nombre: 'Factura comercial', datos: { numero: '100633', total: 'USD 27,500.00' } }] };
+  assert.deepStrictEqual(BL.diferencias(viejo, nuevo), [
+    { campo: 'Peso bruto', antes: '26808.80 KG', ahora: '26900 KG' },
+    { campo: 'Factura', antes: '100633 · USD 27,130.52', ahora: '100633 · USD 27,500.00' },
+  ]);
+  assert.deepStrictEqual(BL.diferencias(viejo, viejo), []);
+  const ex = BL.leerExtractoGuardado(BL.formatear({ bl: 'SMLU1', buque: 'X', viaje: '10' }));
+  assert.deepStrictEqual(ex, { bl: 'SMLU1', buque: 'X', viaje: '10' });
+  console.log('OK: diferencias con lo guardado');
+}

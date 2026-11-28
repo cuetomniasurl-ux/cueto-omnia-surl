@@ -217,8 +217,41 @@ ipcMain.handle('expedientes:elegirCarpeta', async (e) => {
 });
 
 // items: [{ bl, factura, producto, buque, viaje, extracto, cotejo }]
+const huella = (ruta) => require('node:crypto').createHash('sha1').update(fs.readFileSync(ruta)).digest('hex');
+
+// Antes de sustituir: qué hay en la carpeta guardada y qué trae el set nuevo (por nombre y contenido),
+// y los PDF guardados para que la pantalla compare los datos del set viejo con el nuevo.
+ipcMain.handle('expedientes:comparar', async (_e, { items, archivoRuta }) => {
+  const base = leer().ajustes.carpetaExpedientes;
+  if (!base) return { error: 'Elige primero la carpeta de expedientes en Ajustes.' };
+  try {
+    const originales = [].concat(archivoRuta || []).filter((r) => r && fs.existsSync(r) && fs.statSync(r).isFile());
+    const nuevos = originales.map((r) => ({ nombre: path.basename(r), tamano: fs.statSync(r).size, hash: huella(r) }));
+    const salida = [];
+    for (const it of items) {
+      const ex = expediente.buscarPorBL(base, it.bl);
+      if (!ex) { salida.push({ bl: it.bl, carpeta: null, nuevos }); continue; }
+      const deOm = new Set(expediente.leerRegistro(ex.ruta).archivos.map((f) => path.basename(f)));
+      const existentes = [];
+      const pdfs = [];
+      for (const d of fs.readdirSync(ex.ruta, { withFileTypes: true })) {
+        if (!d.isFile() || d.name === expediente.REGISTRO) continue;
+        const ruta = path.join(ex.ruta, d.name);
+        const st = fs.statSync(ruta);
+        existentes.push({ nombre: d.name, tamano: st.size, fecha: st.mtime.toISOString(), hash: huella(ruta), deOm: deOm.has(d.name) });
+        if (/\.pdf$/i.test(d.name) && st.size < 20e6 && pdfs.length < 20) pdfs.push({ nombre: d.name, datos: fs.readFileSync(ruta) });
+        if (/^Extracto BL .*\.txt$/i.test(d.name)) pdfs.push({ nombre: d.name, texto: fs.readFileSync(ruta, 'utf8') });
+      }
+      salida.push({ bl: it.bl, carpeta: { nombre: ex.nombre, ruta: ex.ruta, deOm: ex.deOm }, existentes, nuevos, pdfs });
+    }
+    return { ok: true, items: salida };
+  } catch (err) {
+    return { error: 'No pude comparar con lo guardado: ' + err.message };
+  }
+});
+
 // Si algún BL ya tiene expediente y no se pidió sustituir, no toca nada y devuelve los conflictos.
-ipcMain.handle('expedientes:guardar', async (_e, { items, archivoRuta, textoSet, sustituir }) => {
+ipcMain.handle('expedientes:guardar', async (_e, { items, archivoRuta, textoSet, sustituir, decisiones }) => {
   const base = leer().ajustes.carpetaExpedientes;
   if (!base) return { error: 'Elige primero la carpeta de expedientes en Ajustes.' };
   try {
@@ -235,14 +268,25 @@ ipcMain.handle('expedientes:guardar', async (_e, { items, archivoRuta, textoSet,
       const existente = expediente.buscarPorBL(base, it.bl);
       // Lo viejo se elimina enviándolo a la Papelera de Windows.
       const r = existente
-        ? await expediente.sustituir(base, existente, it, (f) => shell.trashItem(f))
+        ? await expediente.sustituir(base, existente, it, (f) => shell.trashItem(f), decisiones && decisiones[it.bl] ? decisiones[it.bl].quitar : undefined)
         : expediente.crear(base, it);
       const escritos = [];
       if (originales.length) {
         for (const o of originales) {
           let nombre = path.basename(o);
           if (escritos.includes(nombre)) nombre = path.basename(o, path.extname(o)) + ' (' + escritos.length + ')' + path.extname(o);
-          fs.copyFileSync(o, path.join(r.ruta, nombre));
+          let destino = path.join(r.ruta, nombre);
+          if (fs.existsSync(destino)) {
+            if (huella(destino) === huella(o)) { escritos.push(nombre); continue; } // idéntico: no se copia otra vez
+            if (decisiones && decisiones[it.bl]) {
+              // Beatriz decidió conservar el viejo: el nuevo entra con otro nombre.
+              nombre = path.basename(o, path.extname(o)) + ' (nuevo)' + path.extname(o);
+              destino = path.join(r.ruta, nombre);
+            } else {
+              await shell.trashItem(destino); r.eliminados = [...(r.eliminados || []), nombre];
+            }
+          }
+          fs.copyFileSync(o, destino);
           escritos.push(nombre);
         }
       } else if (textoSet) {

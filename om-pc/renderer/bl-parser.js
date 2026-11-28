@@ -607,7 +607,39 @@
     return ETIQUETAS[0][1].test(t) || (/SHIPPER|CONSIGNEE|EMBARCADOR|CONSIGNATARIO/i.test(t) && new RegExp(RE_CONTENEDOR.source).test(t));
   }
 
-  const api = { MONEDAS, monedaDe, cifDeFacturas, comision, productoCorto, analizarSet, formatearCotejo, aNumero, contenedorValido, CAMPOS, analizar, analizarVarios, formatear, formatearVarios, pareceBL };
+  // Diferencias entre el set guardado y el nuevo: datos del BL y de la factura.
+  // Devuelve [{ campo, antes, ahora }] (vacío si no cambia nada que se pueda leer).
+  function diferencias(viejo, nuevo) {
+    const norm = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toUpperCase();
+    const out = [];
+    const dv = (viejo && viejo.datos) || {};
+    const dn = (nuevo && nuevo.datos) || {};
+    for (const [k, etiqueta] of CAMPOS) {
+      if (norm(dv[k]) !== norm(dn[k]) && (dv[k] || dn[k])) out.push({ campo: etiqueta, antes: dv[k] || '—', ahora: dn[k] || '—' });
+    }
+    const fac = (docs) => (docs || []).filter((d) => d.tipo === 'factura').map((d) => [d.datos.numero || 's/n', d.datos.total || ''].filter(Boolean).join(' · ')).join(' + ');
+    const fv = fac(viejo && viejo.documentos);
+    const fn = fac(nuevo && nuevo.documentos);
+    if ((fv || fn) && norm(fv) !== norm(fn) && viejo && viejo.documentos && viejo.documentos.length) out.push({ campo: 'Factura', antes: fv || '—', ahora: fn || '—' });
+    const tipos = (docs) => [...new Set((docs || []).map((d) => d.nombre))].sort().join(', ');
+    if (viejo && viejo.documentos && viejo.documentos.length && tipos(viejo.documentos) !== tipos(nuevo && nuevo.documentos)) {
+      out.push({ campo: 'Documentos del set', antes: tipos(viejo.documentos) || '—', ahora: tipos(nuevo && nuevo.documentos) || '—' });
+    }
+    return out;
+  }
+
+  // Lee un "Extracto BL ….txt" que guardó Om ("Campo: valor" por línea).
+  function leerExtractoGuardado(texto) {
+    const datos = {};
+    const porEtiqueta = Object.fromEntries(CAMPOS.map(([k, e]) => [e.toUpperCase(), k]));
+    for (const l of String(texto || '').split('\n')) {
+      const m = l.match(/^([^:]{2,30}):\s*(.*)$/);
+      if (m && porEtiqueta[m[1].trim().toUpperCase()] && m[2].trim() !== '—') datos[porEtiqueta[m[1].trim().toUpperCase()]] = m[2].trim();
+    }
+    return datos;
+  }
+
+  const api = { diferencias, leerExtractoGuardado, MONEDAS, monedaDe, cifDeFacturas, comision, productoCorto, analizarSet, formatearCotejo, aNumero, contenedorValido, CAMPOS, analizar, analizarVarios, formatear, formatearVarios, pareceBL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OmBL = api;
 })(typeof window !== 'undefined' ? window : globalThis);
