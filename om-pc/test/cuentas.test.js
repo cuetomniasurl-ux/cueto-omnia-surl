@@ -46,3 +46,26 @@ assert.strictEqual(C.fechaDe('12 de noviembre de 2026'), '2026-11-12');
 assert.strictEqual(C.fechaDe('2026-01-05'), '2026-01-05');
 assert.strictEqual(C.leerComprobante('foto sin texto').importe, null);
 console.log('OK: cuentas por pagar');
+
+// ---- Saldo inicial de BL y otras cuentas por pagar ----
+const deudas = [
+  { id: 'd1', tipo: 'bl', bl: 'MAEU1', importe: 2000, moneda: 'USD', concepto: 'Saldo inicial', creado: 0 },   // manda sobre el CIF × %
+  { id: 'd2', tipo: 'bl', bl: 'OLDU999', importe: 1500, moneda: 'USD', cliente: 'Viejo', creado: 0.5 },          // BL que no está en el historial
+  { id: 'd3', tipo: 'otra', concepto: 'Almacenaje patio', acreedor: 'Terminal', factura: 'T-77', importe: 320, moneda: 'USD', creado: 5 },
+];
+let cs = C.estadoCuentas(ext, [], 6, deudas);
+assert.deepStrictEqual(cs.map((c) => [c.nombre, c.tipo, c.aPagar, c.estado]), [
+  ['MAEU1', 'bl', 2000, 'pendiente'], ['OLDU999', 'bl', 1500, 'pendiente'], ['MSCU2', 'bl', 600, 'pendiente'],
+  ['ZIMU3', 'bl', null, 'sin-cif'], ['CMAU4', 'bl', 300, 'pendiente'], ['Almacenaje patio', 'otra', 320, 'pendiente'],
+]);
+const rp = C.repartir(4500, cs.filter((c) => c.moneda === 'USD'));
+assert.deepStrictEqual(rp.aplicaciones, [
+  { bl: 'MAEU1', importe: 2000 }, { bl: 'OLDU999', importe: 1500 }, { bl: 'MSCU2', importe: 600 },
+  { deuda: 'd3', nombre: 'Almacenaje patio', importe: 320 },
+]);
+assert.strictEqual(rp.sobrante, 80);
+cs = C.estadoCuentas(ext, [{ moneda: 'USD', aplicaciones: rp.aplicaciones, sobrante: 80 }], 6, deudas);
+assert.ok(cs.filter((c) => c.moneda === 'USD' && c.aPagar != null).every((c) => c.estado === 'pagado'));
+const lf = C.leerFactura('TERMINAL MARIEL\nFACTURA No. T-77\nFecha: 01/11/2026\nAlmacenaje\nTOTAL USD 320.00');
+assert.deepStrictEqual(lf, { importe: 320, moneda: 'USD', fecha: '2026-11-01', factura: 'T-77' });
+console.log('OK: saldos iniciales y otras cuentas');

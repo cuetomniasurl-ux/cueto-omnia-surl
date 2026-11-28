@@ -110,9 +110,40 @@
 
   <!-- CUENTAS POR PAGAR -->
   <section class="vista" id="vista-cuentas">
-    <header class="cab"><h1>Cuentas por pagar</h1><p>Por cada BL se debe a la importadora CIF × %. Sube el comprobante de pago y Om lo rebaja de los BL que cubre.</p><button class="sec peq" id="cu-csv">Exportar a Excel</button></header>
+    <header class="cab"><h1>Cuentas por pagar</h1><p>Por cada BL se debe a la importadora CIF × %. Añade saldos iniciales u otras cuentas, sube el comprobante de cada pago y Om lo rebaja de lo que cubre.</p><button class="sec peq" id="cu-csv">Exportar a Excel</button></header>
     <div id="cu-resumen" class="cu-resumen"></div>
     <div class="cu-cuerpo">
+      <div class="cu-izq">
+      <details class="panel dd-panel" id="dd-panel">
+        <summary class="cu-h2">Añadir cuenta por pagar</summary>
+        <label class="campo">Tipo
+          <select id="dd-tipo">
+            <option value="bl">Saldo inicial de un BL (ya se debía)</option>
+            <option value="otra">Otra cuenta (no es de un BL)</option>
+          </select>
+        </label>
+        <div class="pg-form">
+          <label class="campo dd-bl">BL<input type="text" id="dd-bl" list="dd-lista-bl" placeholder="Número de BL"></label>
+          <label class="campo dd-bl">Cliente (opcional)<input type="text" id="dd-cliente" list="lista-clientes" placeholder="Cliente"></label>
+          <label class="campo dd-bl">Valor CIF (opcional)<input type="text" id="dd-cif" inputmode="decimal" placeholder="Calcula el %"></label>
+          <label class="campo dd-bl">Concepto<input type="text" id="dd-concepto-bl" placeholder="Saldo inicial"></label>
+          <div class="soltar dd-otra dd-soltar" id="dd-soltar">
+            <p><b>Factura en PDF</b> (opcional): suéltala aquí</p>
+            <label class="sec peq">Elegir factura<input type="file" id="dd-archivo" accept=".pdf" hidden></label>
+            <p id="dd-doc" class="tenue"></p>
+          </div>
+          <label class="campo dd-otra">Concepto<input type="text" id="dd-concepto" placeholder="Ej.: almacenaje, flete interno…"></label>
+          <label class="campo dd-otra">Acreedor (a quién)<input type="text" id="dd-acreedor" placeholder="Opcional"></label>
+          <label class="campo dd-otra">Nº factura<input type="text" id="dd-factura" placeholder="Opcional"></label>
+          <label class="campo dd-otra">Fecha<input type="date" id="dd-fecha"></label>
+          <label class="campo">Importe adeudado<input type="text" id="dd-importe" inputmode="decimal" placeholder="0,00"></label>
+          <label class="campo">Moneda<select id="dd-moneda"><option>USD</option><option>EUR</option></select></label>
+        </div>
+        <p class="tenue dd-bl" id="dd-cif-nota"></p>
+        <datalist id="dd-lista-bl"></datalist>
+        <div class="fila"><button class="pri" id="dd-añadir">Añadir</button></div>
+        <p class="aviso" id="dd-aviso"></p>
+      </details>
       <div class="panel" id="pg-panel">
         <h2 class="cu-h2">Registrar pago</h2>
         <div class="soltar" id="pg-soltar">
@@ -132,9 +163,10 @@
         <div class="fila"><button class="pri" id="pg-registrar">Registrar pago</button><button class="sec" id="pg-limpiar">Limpiar</button></div>
         <p class="aviso" id="pg-aviso"></p>
       </div>
+      </div>
       <div class="panel cu-tabla-panel">
         <div class="fila filtros">
-          <input type="search" id="cu-buscar" placeholder="Buscar BL…">
+          <input type="search" id="cu-buscar" placeholder="Buscar BL, concepto, acreedor o factura…">
           <select id="cu-cliente" aria-label="Filtrar por cliente"></select>
           <select id="cu-estado" aria-label="Filtrar por estado">
             <option value="">Todos los estados</option>
@@ -147,7 +179,7 @@
         </div>
         <div class="cu-scroll">
           <table id="cu-tabla">
-            <thead><tr><th>BL</th><th>Cliente</th><th>Valor CIF</th><th>%</th><th>A pagar</th><th>Pagado</th><th>Saldo</th><th>Estado</th><th></th></tr></thead>
+            <thead><tr><th>BL / Concepto</th><th>Cliente</th><th>Valor CIF</th><th>%</th><th>A pagar</th><th>Pagado</th><th>Saldo</th><th>Estado</th><th></th></tr></thead>
             <tbody></tbody>
           </table>
         </div>

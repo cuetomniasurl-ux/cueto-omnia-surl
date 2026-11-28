@@ -21,6 +21,7 @@ const VACIO = {
   extractos: [],
   pagos: [],
   contenedores: [],
+  deudas: [],
   chat: [],
 };
 
@@ -63,6 +64,7 @@ ipcMain.handle('datos:guardar', (_e, parcial) => {
   if (parcial.chat) d.chat = parcial.chat.slice(-200);
   if (parcial.pagos) d.pagos = parcial.pagos;
   if (parcial.contenedores) d.contenedores = parcial.contenedores;
+  if (parcial.deudas) d.deudas = parcial.deudas;
   if (parcial.ajustes) {
     const { claveCifrada, tieneClave, ...resto } = parcial.ajustes;
     d.ajustes = { ...d.ajustes, ...resto };
@@ -262,6 +264,11 @@ ipcMain.handle('respaldo:importar', async (e) => {
     if (!actual || fx(x) > fx(actual)) porBL.set(k, x);
   }
   d.extractos = [...porBL.values()].sort((a, b) => (b.actualizado || b.creado || 0) - (a.actualizado || a.creado || 0));
+  // Saldos iniciales y otras cuentas: se suman los que no estén ya (por id).
+  if (Array.isArray(entrada.deudas)) {
+    const ids = new Set((d.deudas || []).map((x) => x.id));
+    d.deudas = [...(d.deudas || []), ...entrada.deudas.filter((x) => x && x.id && !ids.has(x.id))];
+  }
   // Contenedores: se suman los que no estén ya (por id).
   if (Array.isArray(entrada.contenedores)) {
     const ids = new Set((d.contenedores || []).map((c) => c.id));

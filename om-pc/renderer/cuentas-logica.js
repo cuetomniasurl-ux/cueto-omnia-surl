@@ -10,36 +10,67 @@
   const r2 = (n) => Math.round(n * 100) / 100;
   const CERO = 0.005; // medio céntimo: por debajo, se considera saldado
 
-  // Estado de cada cuenta. extractos: registros del historial; pagos: pagos registrados.
-  function estadoCuentas(extractos, pagos, pctDefecto) {
-    const pagadoPorBL = {};
+  // Clave de cada cuenta: los BL por número ("BL:MAEU1"), las demás deudas por id ("D:…").
+  const claveBL = (bl) => 'BL:' + String(bl).toUpperCase();
+  const claveDe = (a) => (a.deuda ? 'D:' + a.deuda : claveBL(a.bl));
+
+  function estadoDe(aPagar, pagado) {
+    if (aPagar == null) return 'sin-cif';
+    const saldo = r2(aPagar - pagado);
+    if (saldo <= CERO) return 'pagado';
+    return pagado > 0 ? 'parcial' : 'pendiente';
+  }
+
+  // Estado de todas las cuentas.
+  //  - extractos: BL guardados; deben CIF × %.
+  //  - deudas: { tipo: 'bl', bl, importe } = saldo inicial de un BL (manda sobre el CIF × %),
+  //            { tipo: 'otra', concepto, importe } = cuenta por pagar que no es de un BL.
+  //  - pagos: con sus aplicaciones ({ bl } o { deuda }).
+  function estadoCuentas(extractos, pagos, pctDefecto, deudas) {
+    const pagadoPor = {};
     for (const p of pagos || []) {
       for (const a of p.aplicaciones || []) {
-        const k = String(a.bl).toUpperCase();
-        pagadoPorBL[k] = r2((pagadoPorBL[k] || 0) + Number(a.importe || 0));
+        const k = claveDe(a);
+        pagadoPor[k] = r2((pagadoPor[k] || 0) + Number(a.importe || 0));
       }
     }
-    return (extractos || [])
-      .filter((x) => x && x.datos && x.datos.bl)
-      .map((x) => {
-        const c = x.cif || {};
-        const pct = c.pct != null ? Number(c.pct) : pctDefecto;
-        const aPagar = BL.comision(c.valor, pct);
-        const pagado = pagadoPorBL[x.datos.bl.toUpperCase()] || 0;
-        const saldo = aPagar == null ? null : r2(aPagar - pagado);
-        let estado;
-        if (aPagar == null) estado = 'sin-cif';
-        else if (saldo <= CERO) estado = 'pagado';
-        else if (pagado > 0) estado = 'parcial';
-        else estado = 'pendiente';
-        return {
-          id: x.id, bl: x.datos.bl, cliente: String(x.cliente || '').trim(),
-          factura: (x.expediente && x.expediente.nombre && (x.expediente.nombre.match(/ - FAC ([^-]+?) - /) || [])[1]) || c.fuente || '',
-          moneda: c.moneda || 'USD', valor: c.valor || null, pct, aPagar, pagado, saldo, estado,
-          creado: x.creado || 0,
-        };
-      })
-      .sort((a, b) => a.creado - b.creado);
+    const iniciales = new Map((deudas || []).filter((d) => d.tipo === 'bl' && d.bl).map((d) => [claveBL(d.bl), d]));
+    const filas = [];
+    const vistos = new Set();
+    for (const x of extractos || []) {
+      if (!x || !x.datos || !x.datos.bl) continue;
+      const key = claveBL(x.datos.bl);
+      vistos.add(key);
+      const c = x.cif || {};
+      const ini = iniciales.get(key);
+      const pct = c.pct != null ? Number(c.pct) : pctDefecto;
+      const aPagar = ini ? r2(Number(ini.importe)) : BL.comision(c.valor, pct);
+      const pagado = pagadoPor[key] || 0;
+      filas.push({
+        key, tipo: 'bl', id: x.id, deudaId: ini ? ini.id : null, inicial: !!ini,
+        bl: x.datos.bl, nombre: x.datos.bl, concepto: ini ? (ini.concepto || 'Saldo inicial') : '',
+        cliente: String(x.cliente || '').trim(),
+        moneda: ini ? ini.moneda || 'USD' : c.moneda || 'USD', valor: c.valor || null, pct: ini ? null : pct,
+        aPagar, pagado, saldo: aPagar == null ? null : r2(aPagar - pagado), estado: estadoDe(aPagar, pagado),
+        creado: ini && ini.creado != null ? ini.creado : x.creado || 0,
+      });
+    }
+    // Saldos iniciales de BL que no están en el historial, y cuentas que no son de BL.
+    for (const d of deudas || []) {
+      const key = d.tipo === 'bl' ? claveBL(d.bl) : 'D:' + d.id;
+      if (d.tipo === 'bl' && vistos.has(key)) continue;
+      const aPagar = r2(Number(d.importe) || 0);
+      const pagado = pagadoPor[key] || 0;
+      filas.push({
+        key, tipo: d.tipo, id: null, deudaId: d.id, inicial: d.tipo === 'bl',
+        bl: d.tipo === 'bl' ? d.bl : '', nombre: d.tipo === 'bl' ? d.bl : (d.concepto || 'Cuenta por pagar'),
+        concepto: d.concepto || '', acreedor: d.acreedor || '', factura: d.factura || '', fecha: d.fecha || '',
+        documento: d.documento || null, cliente: String(d.cliente || '').trim(),
+        moneda: d.moneda || 'USD', valor: d.cif || null, pct: null,
+        aPagar, pagado, saldo: r2(aPagar - pagado), estado: estadoDe(aPagar, pagado), creado: d.creado || 0,
+      });
+    }
+    return filas.sort((a, b) => a.creado - b.creado);
   }
 
   // Reparte un pago entre las cuentas elegidas, de la más antigua a la más nueva.
@@ -51,10 +82,21 @@
       if (resto <= CERO) break;
       if (!(c.saldo > CERO)) continue;
       const parte = r2(Math.min(resto, c.saldo));
-      aplicaciones.push({ bl: c.bl, importe: parte });
+      aplicaciones.push(c.tipo === 'otra' ? { deuda: c.deudaId, nombre: c.nombre, importe: parte } : { bl: c.bl, importe: parte });
       resto = r2(resto - parte);
     }
     return { aplicaciones, sobrante: resto > CERO ? resto : 0 };
+  }
+
+  // Datos de una factura por pagar (PDF): número, fecha, importe y moneda.
+  function leerFactura(texto) {
+    const t = String(texto || '');
+    const r = leerComprobante(t, []);
+    const tot = BL.analizarSet('COMMERCIAL INVOICE\n' + t).documentos;
+    const fac = tot.find((d) => d.tipo === 'factura');
+    if (fac && fac.datos.totalValor) { r.importe = fac.datos.totalValor; r.moneda = fac.datos.moneda || r.moneda; }
+    const num = t.match(/(?:INVOICE|FACTURA)\s*(?:NO\.?|N[ºO°]\.?|NUMBER|#)?\s*[:.]?\s*([A-Z0-9][A-Z0-9\-\/]*\d[A-Z0-9\-\/]*)/i);
+    return { importe: r.importe, moneda: r.moneda, fecha: r.fecha, factura: num && num[1].length >= 3 ? num[1].toUpperCase() : '' };
   }
 
   // Totales por moneda: lo que se debe, lo pagado, el saldo pendiente y el saldo a favor.
@@ -118,7 +160,7 @@
     return r;
   }
 
-  const api = { estadoCuentas, repartir, totales, leerComprobante, fechaDe };
+  const api = { estadoCuentas, repartir, totales, leerComprobante, leerFactura, fechaDe, claveDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OmCuentasLogica = api;
 })(typeof window !== 'undefined' ? window : globalThis);

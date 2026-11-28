@@ -11,6 +11,15 @@ Aplicación de escritorio de Om para Beatriz Aguila Cueto.
 | **Historial** | Extractos guardados en el PC, clasificados por línea de negocio, con buscador. Exporta todo a Excel (CSV). |
 | **Ajustes** | Pleca, ocultar campos vacíos, clave de IA (cifrada con Windows), copia de seguridad y recuperación. |
 
+## Novedades 1.9: saldos iniciales y otras cuentas por pagar
+
+- **Cuentas por pagar → Añadir cuenta por pagar:**
+  - **Saldo inicial de un BL** para lo que ya se debía. Pones el BL (aunque no esté en el historial), el cliente si quieres y el importe adeudado, o el CIF y Om calcula el %. Si el BL ya debía CIF × %, el saldo inicial lo sustituye (Om lo pregunta antes).
+  - **Otra cuenta** que no es de un BL: concepto, acreedor, nº de factura, fecha e importe. Si subes la factura en PDF, Om lee el número, la fecha y el importe, y la guarda para verla luego (📄).
+- Los pagos se aplican a BL, a saldos iniciales y a otras cuentas por igual: los que marques o, si no marcas ninguno, los más antiguos.
+- El importe de un saldo inicial o de otra cuenta se puede corregir en la tabla. Una cuenta con pagos aplicados no se puede quitar hasta borrar esos pagos.
+- La exportación a Excel trae el tipo de cada cuenta (BL, BL con saldo inicial u otra cuenta), el acreedor y la factura.
+
 ## Novedades 1.8: control de contenedores
 
 - Nueva sección **Contenedores**. Escribes o eliges un BL y Om lo **desglosa en sus contenedores**: los toma del extracto guardado o de los que escribas, si el BL no está en el historial.
