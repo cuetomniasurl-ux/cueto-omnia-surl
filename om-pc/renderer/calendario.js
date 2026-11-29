@@ -316,8 +316,11 @@
       if (e.nota) b.nota = e.nota;
     }
     // Fechas de naviera de los bookings con buque: pasan a su viaje.
-    const deBookings = p.bookings.filter((e) => e.buque && !e.soloBL && entradaDe(e))
-      .map((e) => ({ key: K.claveViaje(e.buque, e.viaje), etd: e.etd, zarpeConfirmado: e.zarpeConfirmado, fechaZarpe: e.fechaZarpe, etaNaviera: e.etaNaviera, fuentes: e.fuentes }));
+    // Y lo del portal del Mariel que venga en el bloque del booking (estado, ETA/arribo, manifiesto) también: allí manda.
+    // Si el bloque no repite el buque, vale el que ya tiene el booking en seguimiento.
+    const deBookings = p.bookings.filter((e) => !e.soloBL && entradaDe(e) && (e.buque || entradaDe(e).buque))
+      .map((e) => { const b = entradaDe(e); const buque = e.buque || b.buque; const viaje = e.buque ? e.viaje : b.viaje;
+        return { key: K.claveViaje(buque, viaje), etd: e.etd, zarpeConfirmado: e.zarpeConfirmado, fechaZarpe: e.fechaZarpe, etaNaviera: e.etaNaviera, fuentes: e.fuentes, ...(e.portal || {}) }; });
     const ap = K.aplicar(guardados(), [...viajesOk, ...deBookings], cuando);
     const lista = todos();
     for (const g of ap.viajes) {

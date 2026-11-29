@@ -185,16 +185,18 @@
         zarpeConfirmado: b.fechaZarpe ? true : null,
         fuentes: b.fuentes ? b.fuentes.split(/[;,]/).map((x) => x.trim()).filter(Boolean) : ['parte de Claude'], nota: b.nota || '',
       };
+      // Lo del portal del Mariel (estado, fecha = ETA o arribo, manifiesto) aunque venga en un bloque de booking:
+      // pasa al buque/viaje en que fue cargado, y allí manda sobre la naviera.
+      const portal = { estadoPortal: estado, manifiesto: b.manifiesto || null, etaPortal: arribado ? null : fechaEstado, fechaArribo: arribado ? fechaEstado : null, origenEstado: 'portal' };
       if (b.booking) {
-        bookings.push({ numero: String(b.booking).toUpperCase(), buque: b.buque ? norm(b.buque) : null, viaje: b.viaje ? norm(b.viaje).replace(/^V\.?\s*/, '') : null, estado: b.estado || null, ...comun });
+        bookings.push({ numero: String(b.booking).toUpperCase(), buque: b.buque ? norm(b.buque) : null, viaje: b.viaje ? norm(b.viaje).replace(/^V\.?\s*/, '') : null, estado: b.estado || null, ...comun, portal });
       }
       // Entrada del seguimiento que solo tiene BL (sin booking): se busca por el BL.
       if (b.bl && !b.booking) {
         bookings.push({ numero: '', bl: String(b.bl).toUpperCase().replace(/\s+/g, ''), soloBL: true, buque: b.buque ? norm(b.buque) : null, viaje: b.viaje ? norm(b.viaje).replace(/^V\.?\s*/, '') : null, estado: b.estado || null, ...comun });
       }
       if (b.buque && !b.booking) {
-        viajes.push({ key: claveViaje(b.buque, b.viaje), buque: norm(b.buque), viaje: norm(b.viaje), estadoPortal: estado, manifiesto: b.manifiesto || null,
-          etaPortal: arribado ? null : fechaEstado, fechaArribo: arribado ? fechaEstado : null, origenEstado: 'portal', ...comun });
+        viajes.push({ key: claveViaje(b.buque, b.viaje), buque: norm(b.buque), viaje: norm(b.viaje), ...portal, ...comun });
       }
     }
     return { viajes, bookings, bloques: bloques.length };
