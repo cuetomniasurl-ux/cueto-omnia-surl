@@ -354,6 +354,12 @@ ipcMain.handle('pagos:guardarComprobante', (_e, { origen, datos, nombre: nombreO
   return { ruta: destino, copiados };
 });
 
+// Abre un documento del set (PDF u hoja) en el programa que Beatriz tiene instalado para ese tipo de archivo.
+ipcMain.handle('archivo:abrirDocumento', async (_e, ruta) => {
+  if (!ruta || !/\.(pdf|jpe?g|png|txt|xlsx?|docx?)$/i.test(ruta) || !fs.existsSync(ruta) || !fs.statSync(ruta).isFile()) return false;
+  return (await shell.openPath(ruta)) === '';
+});
+
 ipcMain.handle('pagos:abrirComprobante', async (_e, ruta) => {
   if (!dentroDe(CARPETA_COMPROBANTES(), ruta) || !fs.existsSync(ruta)) return false;
   return (await shell.openPath(ruta)) === '';

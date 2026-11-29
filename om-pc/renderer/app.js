@@ -119,7 +119,13 @@
       return;
     }
     const resumen = resumenSet();
-    cont.replaceChildren(...(resumen ? [el('div', { class: 'set-resumen', text: resumen })] : []), ...estado.actuales.map((a, i) => {
+    // Cada archivo del set se puede abrir en el lector de PDF instalado en el PC.
+    const rutas = [].concat(estado.archivoSet || []).filter((r) => r && /\.pdf$/i.test(r));
+    const abrir = rutas.length ? el('div', { class: 'set-archivos' }, [el('span', { class: 'tenue', text: 'Abrir en tu lector de PDF:' }),
+      ...rutas.map((r) => el('button', { class: 'sec peq', text: '📄 ' + r.split(/[\\/]/).pop().replace(/\.pdf$/i, ''), title: r, onclick: async () => {
+        if (!(await window.om.abrirDocumento(r))) aviso('No pude abrir ese PDF (¿lo moviste o borraste?)');
+      } }))]) : null;
+    cont.replaceChildren(...(resumen ? [el('div', { class: 'set-resumen', text: resumen })] : []), ...(abrir ? [abrir] : []), ...estado.actuales.map((a, i) => {
       const previa = el('pre', { class: 'vista-previa' });
       const refrescar = () => { previa.textContent = window.OmBL.formatear(a.datos, opcionesFormato()); };
       const campos = el('div', { class: 'campos' });

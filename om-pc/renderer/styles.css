@@ -413,3 +413,5 @@ input[type=number], input[type=date], input[type=datetime-local] { padding: 8px 
 .cmp-ahora { color: var(--ok); font-weight: 600; }
 .modal-botones { margin-top: 16px; position: sticky; bottom: -18px; background: #fff; padding: 12px 0 4px; }
 .modal-peq { max-width: 460px; }
+.set-archivos { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 8px 0 4px; font-size: 12.5px; }
+.set-archivos .sec { font-weight: 500; }
