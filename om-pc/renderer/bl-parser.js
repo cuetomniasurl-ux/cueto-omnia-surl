@@ -166,6 +166,17 @@
 
   function unicos(arr) { return [...new Set(arr.filter(Boolean))]; }
 
+  // Pesos partidos por el PDF con espacios sueltos ("2 9 1 45.76 Kg", "26 .205,000 KGS", "7 8.525 ,000 KGS"):
+  // se juntan si el resultado es un número bien formado con decimales o miles.
+  // (Las columnas van separadas por 2 o más espacios; dentro de un número solo hay uno.)
+  function juntarPesos(texto) {
+    return String(texto).replace(/(?<![\w.,])\d[\d.,]*(?: [\d.,]+)+(?=\s*(?:KGS?|KILOS|KILOGRAMS|K|LBS?|L)\b)/gi, (m) => {
+      const j = m.replace(/ /g, '');
+      if (!/[.,]/.test(j) || m.split(' ').slice(1).some((p) => p.length > 9)) return m;
+      return /^\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,3})?$|^\d+[.,]\d{1,3}$/.test(j) ? j : m;
+    });
+  }
+
   function numero(texto, unidades) {
     const re = new RegExp('(?<![\\w.,])(\\d{1,3}(?:[., ]\\d{3})*(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?)\\s*(' + unidades + ')\\b', 'i');
     const m = texto.match(re);
@@ -429,8 +440,9 @@
     r.precintos = unicos(precintos).join(', ');
 
     r.bultos = numero(t, 'PACKAGES|PKGS?|CARTONS|CTNS?|CASES|CASE\\s*\\(S\\)|PALLETS|PLTS?|BULTOS|BAGS|SACOS|CAJAS|BOXES|ROLLS|DRUMS|UNITS');
-    r.pesoBruto = numero(t, 'KGS?|KILOS|KILOGRAMS|K').replace(/ K$/, ' KG') || numero(t, 'LBS');
-    r.pesoNeto = pesoNetoDe(t);
+    const tp = juntarPesos(t);
+    r.pesoBruto = numero(tp, 'KGS?|KILOS|KILOGRAMS|K').replace(/ K$/, ' KG') || numero(tp, 'LBS');
+    r.pesoNeto = pesoNetoDe(tp);
     // En libras, se añade su equivalente en kilos para cotejar de un vistazo.
     if (/LBS$/.test(r.pesoNeto)) r.pesoNeto += ' (' + new Intl.NumberFormat('es-ES', { useGrouping: 'always', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(enKilos(r.pesoNeto)) + ' KG)';
 
@@ -635,8 +647,8 @@
       const x0 = m.index;
       const x1 = m.index + m[0].length;
       const bajo = (l) => {
-        const sg = segmentos(l).find((g) => g.ini < x1 + 3 && g.fin > x0 - 3 && /^\d[\d.,]*$/.test(g.txt));
-        return sg ? aNumero(sg.txt) : null;
+        const sg = segmentos(l).find((g) => g.ini < x1 + 3 && g.fin > x0 - 3 && /^\d[\d.,]*$/.test(juntarCifras(g.txt)));
+        return sg ? aNumero(juntarCifras(sg.txt)) : null;
       };
       const siguientes = lineas.slice(i + 1, i + 12);
       const total = siguientes.find((l) => /^\s*TOTAL\b/i.test(l) && bajo(l) != null);
@@ -657,10 +669,10 @@
   function datosDoc(tipo, texto) {
     const d = {
       contenedores: contenedoresDe(texto),
-      peso: aNumero((texto.match(/(?:GROSS\s+WEIGHT|G\.?\s?W\.?|PESO\s+BRUTO)[^\d\n]{0,25}(\d[\d.,]*)/i) || [])[1]) ??
+      peso: aNumero((juntarPesos(texto).match(/(?:GROSS\s+WEIGHT|G\.?\s?W\.?|PESO\s+BRUTO)[^\d\n]{0,25}(\d[\d.,]*)/i) || [])[1]) ??
         (tipo !== 'bl' ? columna(texto, /PESO\s+BRUTO|GROSS\s+WEIGHT/i) : null) ??
-        aNumero(numero(texto, 'KGS?|KILOS|KILOGRAMS')),
-      pesoNeto: tipo !== 'bl' ? (columna(texto, /PESO\s+NETO|NET\s+WEIGHT/i) ?? enKilos(pesoNetoDe(texto))) : null,
+        aNumero(numero(juntarPesos(texto), 'KGS?|KILOS|KILOGRAMS')),
+      pesoNeto: tipo !== 'bl' ? (columna(texto, /PESO\s+NETO|NET\s+WEIGHT/i) ?? enKilos(pesoNetoDe(juntarPesos(texto)))) : null,
       bultos: aNumero(numero(texto, 'PACKAGES|PKGS?|CARTONS|CTNS?|PALLETS|PLTS?|BULTOS|BAGS|SACOS|CAJAS|BOXES|ROLLS|DRUMS')) ??
         (tipo !== 'bl' ? columna(texto, /\b(?:BULTOS|PACKAGES|PKGS|CAJAS|CARTONS|CTNS|CANTIDAD|QTY)\b/i) : null),
       bl: '',

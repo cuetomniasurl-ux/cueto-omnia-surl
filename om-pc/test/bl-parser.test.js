@@ -256,3 +256,15 @@ console.log('OK: set maquetado (factura, PL y oferta)');
   assert.strictEqual(set.bls[0].datos.bl, 'ABC12DEFG000001-2');
   console.log('OK: formatos Crowley, Puerto Rio Miami y borrador sin etiquetas');
 }
+
+// Pesos partidos por el PDF con espacios sueltos: se leen enteros y el cotejo no da error falso.
+{
+  const pb = (x) => BL.analizar('B/L NO: ABCD123456789\n' + x).pesoBruto;
+  assert.strictEqual(pb('MSKU 123456-5 20DC   1000 CARTONS   26 .205,000 KGS'), '26.205,000 KGS');
+  assert.strictEqual(pb('PESO 26.13 5,000 KGS'), '26.135,000 KGS');
+  assert.strictEqual(pb('2 9 1 45.76 Kg'), '29145.76 KG');
+  assert.strictEqual(pb('BULTOS 100 25000 KGS'), '25000 KGS'); // dos números distintos no se juntan
+  const set = BL.analizarSet('BILL OF LADING\nB/L NO: ABCD123456789\nMSKU1234565\n1000 CARTONS   26 .205,000 KGS\n\f\nPACKING LIST\n  CANTIDAD     PESO BRUTO (KG)\n  1000         26,205.00');
+  assert.ok(!set.bls[0].notas.some(([k]) => k === 'mal'), JSON.stringify(set.bls[0].notas));
+  console.log('OK: pesos partidos con espacios');
+}
