@@ -1,0 +1,16 @@
+ACTUALIZACION LIGERA DE OM
+==========================
+
+Sirve si ya tienes Om instalado (version 2.6 o posterior). Solo cambia el
+programa; tus datos, historial, cuentas y ajustes se quedan igual.
+
+1. Descomprime este zip en una carpeta (por ejemplo, en Descargas).
+2. Haz doble clic en Actualizar-Om.bat.
+   - Si Windows dice "Windows protegio su PC": pulsa "Mas informacion" y
+     luego "Ejecutar de todas formas".
+   - Si dice que no pudo copiar: clic derecho en Actualizar-Om.bat y
+     "Ejecutar como administrador".
+3. Om se cierra, se actualiza y se vuelve a abrir solo.
+
+La version anterior queda guardada como app.asar.anterior en la carpeta
+"resources" de Om, por si hiciera falta volver atras.

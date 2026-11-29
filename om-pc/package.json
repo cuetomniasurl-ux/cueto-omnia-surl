@@ -21,7 +21,16 @@
       "expediente.js",
       "comprimidos.js",
       "renderer/**",
-      "build/icon.png"
+      "build/icon.png",
+      "!node_modules/pdfjs-dist/{legacy,types,web,image_decoders,cmaps,standard_fonts,iccs,wasm}/**",
+      "!node_modules/pdfjs-dist/build/*.map",
+      "!node_modules/pdfjs-dist/build/pdf.mjs",
+      "!node_modules/pdfjs-dist/build/pdf.worker.mjs",
+      "!node_modules/pdfjs-dist/build/pdf.renderer*",
+      "!node_modules/pdfjs-dist/build/pdf.sandbox*",
+      "!**/*.d.ts",
+      "!**/*.md",
+      "!node_modules/@napi-rs/**"
     ],
     "win": {
       "target": [

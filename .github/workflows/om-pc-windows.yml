@@ -20,9 +20,26 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npx electron-builder --win nsis portable --publish never
+      # Actualización ligera: solo el programa (app.asar), para quien ya tiene Om instalado.
+      - name: Preparar actualización ligera
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/ligera | Out-Null
+          Copy-Item dist/win-unpacked/resources/app.asar dist/ligera/
+          Copy-Item build/Actualizar-Om.bat dist/ligera/
+          Copy-Item build/LEEME-actualizacion.txt dist/ligera/
       - uses: actions/upload-artifact@v5
         with:
-          name: Om-Windows
-          path: |
-            om-pc/dist/*.exe
+          name: Om-Actualizacion-ligera
+          path: om-pc/dist/ligera/
+          retention-days: 30
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Om-Instalador
+          path: om-pc/dist/Om-Instalador-*.exe
+          retention-days: 30
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Om-Portable
+          path: om-pc/dist/Om-Portable-*.exe
           retention-days: 30
