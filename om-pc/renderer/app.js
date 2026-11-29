@@ -72,6 +72,7 @@
     if (vista === 'calendario' && window.OmCalendario) window.OmCalendario.pintar();
     if (vista === 'metas' && window.OmMetas) window.OmMetas.pintar();
     if (vista === 'parte' && window.OmParte) window.OmParte.pintar();
+    if (vista === 'conciliaciones' && window.OmConciliaciones) window.OmConciliaciones.pintar();
     if (vista === 'chat') $('#chat-texto').focus();
   }
   document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', () => irA(b.dataset.vista)));
@@ -241,6 +242,8 @@
           // Solo el cliente que Beatriz ya asignó a este mismo BL; si no, vacío.
           cliente: clienteDeRegistro(estado.datos.extractos.find((x) => b.datos.bl && x.datos.bl.toUpperCase() === b.datos.bl.toUpperCase()) || {}),
           exp: { factura: [...new Set(facturas)].join('+'), producto: window.OmBL.productoCorto(b.datos.descripcion) },
+          // Facturas del set (número, fecha, total) para las conciliaciones.
+          facturasSet: docsFactura.filter((d) => d.datos.numero).map((d) => ({ numero: d.datos.numero, fecha: d.datos.fecha || '', total: d.datos.totalValor || null, moneda: d.datos.moneda || '', incoterm: d.datos.incoterm || '' })),
         };
       });
   }
@@ -270,8 +273,8 @@
         onclick: () => { estado.docActivo = i; pintarDocs(); } })),
       el('button', { class: 'doc-tab' + (verTexto ? ' activo' : ''), type: 'button', text: 'Texto leído', title: 'El texto que Om saca del PDF para hacer el extracto',
         onclick: () => { estado.docActivo = -1; pintarDocs(); } }),
-      actual && actual.ruta ? el('button', { class: 'doc-tab externo', type: 'button', text: '↗ Abrir en mi lector', title: 'Abrir ' + actual.nombre + ' en el lector de PDF del PC',
-        onclick: async () => { if (!(await window.om.abrirDocumento(actual.ruta))) aviso('No pude abrir ese PDF (¿lo moviste o borraste?)'); } }) : null,
+      ...(actual && actual.ruta ? [el('button', { class: 'doc-tab externo', type: 'button', text: '↗ Abrir en mi lector', title: 'Abrir ' + actual.nombre + ' en el lector de PDF del PC',
+        onclick: async () => { if (!(await window.om.abrirDocumento(actual.ruta))) aviso('No pude abrir ese PDF (¿lo moviste o borraste?)'); } })] : []),
     );
     if (actual && $('#bl-doc').getAttribute('src') !== actual.url) $('#bl-doc').setAttribute('src', actual.url);
   }
@@ -431,6 +434,8 @@
       const bl = a.datos.bl.trim().toUpperCase();
       const existente = lista.find((x) => x.datos.bl.toUpperCase() === bl);
       // Llegada del BL automática en Contenedores: solo con un set recién revisado (una vez por revisión).
+      // Fecha del set con el que se trabaja (la última corrección manda): cierre de mes con Liana.
+      const fechaSet = a.nuevoSet ? new Date().toISOString() : '';
       if (a.nuevoSet && window.OmContenedores) {
         window.OmContenedores.registrarLlegadaBL(bl, a.datos.contenedores, !!existente);
         a.nuevoSet = false;
@@ -441,13 +446,15 @@
         // El % se fija la primera vez que el BL tiene CIF; cambiar el % en Ajustes no altera deudas ya creadas.
         if (a.cif) existente.cif = { valor: a.cif.valor, moneda: a.cif.moneda || 'USD', fuente: a.cif.fuente || '', pct: (existente.cif && existente.cif.pct != null) ? existente.cif.pct : porcentaje(), manual: true };
         existente.conSet = true; // revisado en la app: una carga nueva de Claude ya no lo sustituye
+        if (a.facturasSet && a.facturasSet.length) existente.facturas = a.facturasSet;
+        if (fechaSet) existente.fechaSet = fechaSet;
         // La casilla ya viene con el cliente asignado; si Beatriz la vacía, el BL queda sin cliente.
         existente.cliente = String(a.cliente || '').trim();
         existente.actualizado = Date.now();
         if (expedientes && expedientes[bl]) existente.expediente = expedientes[bl];
         actualizados++;
       } else {
-        lista.unshift({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), creado: Date.now(), cliente: String(a.cliente || '').trim(), datos: { ...a.datos }, notas: a.notas || [], cif: { valor: a.cif ? a.cif.valor : null, moneda: (a.cif && a.cif.moneda) || 'USD', fuente: (a.cif && a.cif.fuente) || '', pct: porcentaje() }, expediente: expedientes ? expedientes[bl] : undefined });
+        lista.unshift({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), creado: Date.now(), cliente: String(a.cliente || '').trim(), datos: { ...a.datos }, notas: a.notas || [], cif: { valor: a.cif ? a.cif.valor : null, moneda: (a.cif && a.cif.moneda) || 'USD', fuente: (a.cif && a.cif.fuente) || '', pct: porcentaje() }, expediente: expedientes ? expedientes[bl] : undefined, facturas: a.facturasSet || [], fechaSet: fechaSet || undefined });
         nuevos++;
       }
     });

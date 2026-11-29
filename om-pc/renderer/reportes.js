@@ -214,7 +214,48 @@
     return { nombre: 'Parte-importaciones-' + hoyArchivo() + '.pdf', horizontal: true, html: documento('Estado de situación de importaciones — 4:00 p.m.', fecha, clientes.length ? ['Clientes: ' + clientes.join(', ')] : [], cuerpo) };
   }
 
-  const GENERADORES = { extractos, historial, contenedores, cuentas, calendario, metas, parte };
+  // ---------- Conciliaciones (para firmar) ----------
+  const fcR = (v) => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : '—'; };
+  const totalR = (cif) => Object.entries(cif).map(([m, v]) => A.dinero(v, m)).join(' · ') || '—';
+  function firmasHTML(c) {
+    const st = c.estado === 'cerrada' ? 'Firmado' + (c.fechaFirma ? ' · ' + fcR(c.fechaFirma) : '') : '';
+    return '<div class="firmas">' + c.firmantes.map((f) => '<div class="firma"><div class="raya"></div><b>' + esc(f.nombre) + '</b><span>' + esc(f.cargo) + '</span>' + (st ? '<i>' + esc(st) + '</i>' : '') + '</div>').join('') + '</div>' +
+      '<style>.firmas{display:flex;gap:40px;margin-top:40px}.firma{flex:1;text-align:center;font-size:10px}.firma .raya{border-top:1px solid #1a1a1a;margin:40px 10px 6px}.firma span{display:block;color:#5f6b7a}.firma i{display:block;color:#14532d;font-style:normal;font-weight:700;margin-top:4px}</style>';
+  }
+  function concEconomia() {
+    if (!window.OmConciliaciones) return null;
+    const r = window.OmConciliaciones.reporte('economia');
+    const c = r.m.economia;
+    const incl = r.eco.filas.filter((f) => !f.excluido);
+    let cuerpo = (c.estado !== 'cerrada' ? '<p class="alerta"><b>BORRADOR — pendiente de revisión y firmas</b></p>' : '') +
+      '<div class="tarjetas"><div class="tarjeta"><span>Contenedores</span><b>' + r.eco.incluidos + '</b></div><div class="tarjeta"><span>Facturas</span><b>' + r.eco.facturas + '</b></div><div class="tarjeta"><span>CIF total</span><b>' + esc(totalR(r.eco.cif)) + '</b></div></div>' +
+      tabla(['No.', 'Factura', 'BL', 'Contenedor', 'Producto', 'Contrato', 'Cantidad', 'F. extracción', 'CIF'], incl.map((f, i) => [i + 1, f.factura || '—', f.bl, f.codigo, f.producto || '—', f.contrato || '—', f.cantidad || '—', fcR(f.extraccion), f.cif == null ? '—' : A.dinero(f.cif, f.moneda)]), [0, 8]) +
+      '<p class="tenue">El CIF corresponde a la factura de cada embarque y se repite en sus contenedores; el total cuenta cada factura una sola vez. Extracción certificada por el portal del Mariel.</p>';
+    const exc = r.eco.filas.filter((f) => f.excluido);
+    if (exc.length) cuerpo += '<h2>Excluidos — ' + exc.length + ' contenedor(es)</h2>' + tabla(['Contenedor', 'BL', 'Factura', 'F. extracción', 'Motivo'], exc.map((f) => [f.codigo, f.bl, f.factura || '—', fcR(f.extraccion), f.excluido]));
+    if (c.notas) cuerpo += '<h2>Notas del mes</h2><p>' + esc(c.notas).replace(/\n/g, '<br>') + '</p>';
+    cuerpo += firmasHTML(c);
+    return { nombre: 'Conciliacion-contenedores-extraidos-' + r.mes + '.pdf', horizontal: true, html: documento('Conciliación de contenedores extraídos', 'Mes de ' + r.nombreMes.toLowerCase(), r.clientes.length ? ['Clientes: ' + r.clientes.join(', ')] : [], cuerpo) };
+  }
+  function concLiana() {
+    if (!window.OmConciliaciones) return null;
+    const r = window.OmConciliaciones.reporte('liana');
+    const c = r.m.liana;
+    const cl = r.clientes.length ? r.clientes.join(', ') : 'todos los clientes';
+    let cuerpo = (c.estado !== 'cerrada' ? '<p class="alerta"><b>BORRADOR — pendiente de revisión y firmas</b></p>' : '') +
+      tabla(['No.', 'Factura', 'BL', 'Fecha', 'Producto', 'Contrato', 'Cont.', 'CIF'], r.lia.filas.map((f, i) => [i + 1, f.factura || '—', f.bl, fcR(f.fecha || f.fechaSet), f.producto || '—', f.contrato || '—', f.conts == null ? '—' : f.conts, f.cif == null ? '—' : A.dinero(f.cif, f.moneda)]), [0, 6, 7]) +
+      '<h2>Resumen</h2><p>Facturas: <b>' + r.lia.facturas + '</b> · Contenedores: <b>' + r.lia.conts + '</b> · Total CIF: <b>' + esc(totalR(r.lia.cif)) + '</b></p>' +
+      '<p class="tenue">Sets finales del mes: la fecha es la de la última versión corregida con la que se pudo trabajar. Los montos CIF incluyen flete, THCD y seguro.</p>';
+    if (r.cot.conTexto) cuerpo += '<h2>Cotejo con la relación de Unico Freightways</h2><p>' + r.cot.coinciden + ' coinciden · ' + r.cot.difieren + ' con CIF distinto · ' + r.cot.soloOm + ' solo en Om · ' + r.cot.soloLiana.length + ' solo en la de Liana.</p>' +
+      (r.cot.difieren || r.cot.soloLiana.length ? tabla(['Factura', 'BL', 'CIF Om', 'CIF Liana', 'Estado'], [
+        ...r.cot.om.filter((f) => f.estado !== 'coincide').map((f) => [f.factura, f.bl, f.cif == null ? '—' : A.dinero(f.cif, f.moneda), f.cifLiana == null ? '—' : A.dinero(f.cifLiana, f.moneda), f.estado === 'difiere' ? 'CIF distinto' : f.estado === 'solo-om' ? 'Solo en Om' : 'Sin monto']),
+        ...r.cot.soloLiana.map((s) => [s.factura, s.bl || '—', '—', s.cifLiana == null ? '—' : A.dinero(s.cifLiana, 'USD'), 'Solo en la de Liana'])]) : '');
+    if (c.notas) cuerpo += '<h2>Observaciones</h2><p>' + esc(c.notas).replace(/\n/g, '<br>') + '</p>';
+    cuerpo += firmasHTML(c);
+    return { nombre: 'Relacion-importaciones-' + r.mes + '.pdf', horizontal: true, html: documento('Relación de importaciones — ' + r.nombreMes, 'Único Freightways FL, LLC · Cliente final: ' + cl, [], cuerpo) };
+  }
+
+  const GENERADORES = { extractos, historial, contenedores, cuentas, calendario, metas, parte, concEconomia, concLiana };
 
   async function generar(seccion) {
     const r = GENERADORES[seccion] && GENERADORES[seccion]();

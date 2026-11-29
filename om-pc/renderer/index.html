@@ -21,6 +21,7 @@
     <button class="nav" data-vista="cuentas"><span class="ico">💵</span>Cuentas por pagar</button>
     <button class="nav" data-vista="metas"><span class="ico">🎯</span>Metas de eficiencia</button>
     <button class="nav" data-vista="parte"><span class="ico">🕓</span>Parte de las 4</button>
+    <button class="nav" data-vista="conciliaciones"><span class="ico">🧾</span>Conciliaciones</button>
     <button class="nav" data-vista="ajustes"><span class="ico">⚙️</span>Ajustes</button>
   </nav>
   <div class="modo" id="modo"></div>
@@ -273,6 +274,19 @@
     <div class="panel" id="pt-puntos"></div>
   </section>
 
+  <!-- CONCILIACIONES -->
+  <section class="vista" id="vista-conciliaciones">
+    <header class="cab"><h1>Conciliaciones</h1><p>Cierre de mes. Con Economía se concilia lo extraído (por la fecha de extracción de cada contenedor); con Liana de Unico Freightways, la documentación (por la fecha del set final, el último corregido con el que se pudo trabajar).</p></header>
+    <div class="panel">
+      <div class="fila cc-cab"><label class="campo cc-mes-campo">Mes<input type="month" id="cc-mes"></label>
+        <div class="cc-tabs"><button class="cc-tab" data-tab="economia" type="button">Con Economía — lo extraído</button><button class="cc-tab" data-tab="liana" type="button">Con Liana (Unico) — la documentación</button></div></div>
+      <div class="pt-clientes" id="cc-clientes" aria-label="Filtrar por cliente (uno o varios)"></div>
+    </div>
+    <div class="panel" id="cc-panel-eco"><div class="fila"><h2 class="cu-h2 flex">Conciliación de contenedores extraídos</h2><button class="sec peq" data-pdf="concEconomia">📄 PDF para firmar</button></div><div id="cc-eco"></div></div>
+    <div class="panel" id="cc-panel-lia" hidden><div class="fila"><h2 class="cu-h2 flex">Relación de importaciones (documentación del mes)</h2><button class="sec peq" data-pdf="concLiana">📄 PDF para firmar</button></div><div id="cc-lia"></div></div>
+    <div class="panel"><h2 class="cu-h2">Diferencia de alcance (Economía frente a Liana)</h2><div id="cc-alcance"></div></div>
+  </section>
+
   <!-- METAS -->
   <section class="vista" id="vista-metas">
     <header class="cab"><h1>Metas de eficiencia</h1><p>Tres metas por contenedor, en días hábiles (sábado y domingo no cuentan), calculadas con las fechas de Contenedores y el arribo del Calendario.</p><button class="sec peq" data-pdf="metas">📄 PDF</button></header>
@@ -382,6 +396,8 @@
 <script src="calendario.js"></script>
 <script src="parte-logica.js"></script>
 <script src="parte.js"></script>
+<script src="conciliaciones-logica.js"></script>
+<script src="conciliaciones.js"></script>
 <script src="metas-logica.js"></script>
 <script src="metas.js"></script>
 <script src="reportes.js"></script>

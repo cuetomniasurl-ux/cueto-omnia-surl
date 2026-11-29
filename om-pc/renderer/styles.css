@@ -495,3 +495,26 @@ input[type=number], input[type=date], input[type=datetime-local] { padding: 8px 
 .pt-conts { font-family: var(--mono); font-size: 12px; margin-top: 2px; word-break: break-all; }
 .pt-fila-ctl { display: flex; flex-direction: column; gap: 6px; width: 340px; max-width: 100%; }
 .pt-nota { font-size: 12.5px; }
+
+/* Conciliaciones */
+#vista-conciliaciones .panel { margin-bottom: 16px; }
+.cc-cab { align-items: flex-end; gap: 16px; margin-bottom: 12px; }
+.cc-mes-campo { flex: 0 0 180px; min-width: 160px; }
+.cc-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.cc-tab { border: 1px solid #cfd8e3; background: #fff; color: var(--navy); border-radius: 999px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
+.cc-tab.activo { background: var(--navy); color: #fff; border-color: var(--navy); }
+.cc-stats { display: flex; gap: 12px; flex-wrap: wrap; margin: 4px 0 12px; }
+.cc-stats > div { border: 1px solid var(--linea); border-radius: 10px; padding: 10px 14px; min-width: 180px; }
+.cc-stats b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; color: var(--navy); }
+.cc-stats span { font-size: 12px; color: var(--gris); }
+.cc-tabla td { font-size: 12.5px; }
+.cc-tabla .cc-contrato { width: 120px; padding: 3px 6px; font-size: 12px; }
+.cc-tabla .cc-motivo { width: 200px; padding: 3px 6px; font-size: 12px; }
+.cc-excluido td { color: var(--gris); text-decoration: line-through; text-decoration-color: rgba(0,0,0,.25); }
+.cc-excluido td:last-child, .cc-excluido td:nth-child(2) { text-decoration: none; }
+.cc-cierre { display: grid; grid-template-columns: 1fr 160px; gap: 10px; margin-top: 16px; border-top: 1px dashed var(--linea); padding-top: 12px; }
+.cc-firmas { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cc-firma { display: flex; flex-direction: column; gap: 4px; }
+.cc-notas { grid-column: 1 / -1; }
+.cc-texto { width: 100%; font-family: var(--mono); font-size: 12px; margin: 8px 0; }
+.cc-resumen-cot { font-weight: 600; color: var(--navy); }

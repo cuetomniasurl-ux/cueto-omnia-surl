@@ -682,6 +682,11 @@
     if (tipo === 'factura') {
       const num = texto.match(/(?:INVOICE|FACTURA)\s*(?:NO\.?|N[ºO°]\.?|NUMBER|#)?\s*[:.]?[ \t]*([A-Z0-9\-\/]*\d[A-Z0-9\-\/]*)/i);
       if (num) d.numero = num[1].toUpperCase();
+      // Fecha de la factura ("FECHA: 21/11/2026", "DATE: 2026-11-21") en aaaa-mm-dd.
+      const mf = texto.match(/(?:FECHA|DATE|INVOICE\s+DATE)\s*:?\s*(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})\b/i);
+      const mi = texto.match(/(?:FECHA|DATE)\s*:?\s*(\d{4})-(\d{2})-(\d{2})\b/i);
+      if (mi) d.fecha = mi[1] + '-' + mi[2] + '-' + mi[3];
+      else if (mf) d.fecha = (mf[3].length === 2 ? '20' + mf[3] : mf[3]) + '-' + mf[2].padStart(2, '0') + '-' + mf[1].padStart(2, '0');
       // Total de la factura: entre las líneas "TOTAL…", la que trae moneda; si ninguna, la última.
       const reTot = new RegExp('(?:TOTAL(?:\\s+(?:AMOUNT|VALUE|INVOICE\\s+VALUE|CFR|CIF|FOB|CPT|CIP))?\\b|IMPORTE\\s+TOTAL|VALOR\\s+TOTAL|GRAND\\s+TOTAL)([^\\d\\n]{0,30}?)(' + RE_MONEDA + ')?\\s*(\\d[\\d.,]*)[ \\t]*(' + RE_MONEDA + '|PESOS?\\s+CUBANOS?)?', 'gi');
       const totales = [];
