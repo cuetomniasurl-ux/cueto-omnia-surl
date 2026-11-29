@@ -119,13 +119,7 @@
       return;
     }
     const resumen = resumenSet();
-    // Cada archivo del set se puede abrir en el lector de PDF instalado en el PC.
-    const rutas = [].concat(estado.archivoSet || []).filter((r) => r && /\.pdf$/i.test(r));
-    const abrir = rutas.length ? el('div', { class: 'set-archivos' }, [el('span', { class: 'tenue', text: 'Abrir en tu lector de PDF:' }),
-      ...rutas.map((r) => el('button', { class: 'sec peq', text: '📄 ' + r.split(/[\\/]/).pop().replace(/\.pdf$/i, ''), title: r, onclick: async () => {
-        if (!(await window.om.abrirDocumento(r))) aviso('No pude abrir ese PDF (¿lo moviste o borraste?)');
-      } }))]) : null;
-    cont.replaceChildren(...(resumen ? [el('div', { class: 'set-resumen', text: resumen })] : []), ...(abrir ? [abrir] : []), ...estado.actuales.map((a, i) => {
+    cont.replaceChildren(...(resumen ? [el('div', { class: 'set-resumen', text: resumen })] : []), ...estado.actuales.map((a, i) => {
       const previa = el('pre', { class: 'vista-previa' });
       const refrescar = () => { previa.textContent = window.OmBL.formatear(a.datos, opcionesFormato()); };
       const campos = el('div', { class: 'campos' });
@@ -249,6 +243,37 @@
       });
   }
 
+  // ---------- Visor del set: el PDF tal cual (visor de Chromium) junto al extracto ----------
+  // lista: [{ nombre, datos (ArrayBuffer o Uint8Array), ruta }]. El Blob copia los bytes al momento.
+  function mostrarDocumentos(lista) {
+    (estado.pdfs || []).forEach((p) => URL.revokeObjectURL(p.url));
+    estado.pdfs = (lista || []).map((p) => ({ nombre: p.nombre, ruta: p.ruta || '', url: URL.createObjectURL(new Blob([p.datos], { type: 'application/pdf' })) }));
+    estado.docActivo = estado.pdfs.length ? 0 : -1;
+    pintarDocs();
+  }
+  const nombreCorto = (n) => { const b = String(n).replace(/\.pdf$/i, ''); const m = b.match(/^\d+_[^_]+_(.+)$/); return (m ? m[1] : b).replace(/_/g, ' '); };
+  function pintarDocs() {
+    const docs = estado.pdfs || [];
+    const hay = docs.length > 0;
+    const verTexto = !hay || estado.docActivo < 0;
+    $('#bl-docs').hidden = !hay;
+    $('#bl-docs').classList.toggle('solo-tabs', verTexto);
+    document.querySelector('.panel.entrada').classList.toggle('con-docs', hay);
+    $('#bl-texto').hidden = !verTexto;
+    $('#bl-doc').hidden = verTexto;
+    if (!hay) { $('#bl-doc').removeAttribute('src'); return; }
+    const actual = docs[estado.docActivo];
+    $('#bl-doc-tabs').replaceChildren(
+      ...docs.map((p, i) => el('button', { class: 'doc-tab' + (i === estado.docActivo ? ' activo' : ''), type: 'button', text: '📄 ' + nombreCorto(p.nombre), title: p.nombre,
+        onclick: () => { estado.docActivo = i; pintarDocs(); } })),
+      el('button', { class: 'doc-tab' + (verTexto ? ' activo' : ''), type: 'button', text: 'Texto leído', title: 'El texto que Om saca del PDF para hacer el extracto',
+        onclick: () => { estado.docActivo = -1; pintarDocs(); } }),
+      actual && actual.ruta ? el('button', { class: 'doc-tab externo', type: 'button', text: '↗ Abrir en mi lector', title: 'Abrir ' + actual.nombre + ' en el lector de PDF del PC',
+        onclick: async () => { if (!(await window.om.abrirDocumento(actual.ruta))) aviso('No pude abrir ese PDF (¿lo moviste o borraste?)'); } }) : null,
+    );
+    if (actual && $('#bl-doc').getAttribute('src') !== actual.url) $('#bl-doc').setAttribute('src', actual.url);
+  }
+
   function resumenSet() {
     const docs = estado.documentos || [];
     if (docs.length < 2) return '';
@@ -285,8 +310,10 @@
     const partes = [];
     const sinTexto = [];
     const otros = [];
+    const vista = [];
     for (const a of r.archivos) {
       if (/\.pdf$/i.test(a.nombre) && a.datos) {
+        vista.push({ nombre: a.nombre, datos: a.datos.slice(), ruta: a.ruta });
         const t = await window.OmPDF.textoDePDF(a.datos);
         if (t.replace(/\s/g, '').length < 40) sinTexto.push(a.nombre); else partes.push(window.OmBL.marcaArchivo(a.nombre) + t);
       } else if (/\.txt$/i.test(a.nombre) && a.datos) {
@@ -296,6 +323,7 @@
       }
     }
     estado.archivoSet = r.archivos.map((a) => a.ruta);
+    mostrarDocumentos(vista);
     // Cada archivo empieza como página nueva para que el set reconozca cada documento.
     $('#bl-texto').value = partes.join('\n\f\n');
     const notas = [archivo.name + ': ' + r.archivos.length + ' archivo(s), ' + partes.length + ' leído(s)'];
@@ -318,7 +346,9 @@
       let texto;
       if (/\.pdf$/i.test(archivo.name) || archivo.type === 'application/pdf') {
         if (!window.OmPDF) throw new Error('el lector de PDF no cargó');
-        texto = await window.OmPDF.textoDePDF(await archivo.arrayBuffer());
+        const buf = await archivo.arrayBuffer();
+        mostrarDocumentos([{ nombre: archivo.name, datos: buf.slice(0), ruta: window.om.rutaDeArchivo(archivo) }]);
+        texto = await window.OmPDF.textoDePDF(buf);
         estado.archivoSet = window.om.rutaDeArchivo(archivo);
         if (texto.replace(/\s/g, '').length < 40) {
           av.textContent = 'Ese PDF parece escaneado (es una imagen y no tiene texto): Om no puede leerlo. Pega el texto a mano o pídeselo a Claude.';
@@ -360,10 +390,13 @@
     const sinTexto = [];
     const otros = [];
     archivos.sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
+    const vista = [];
     for (const a of archivos) {
       try {
         if (/\.pdf$/i.test(a.name)) {
-          const t = await window.OmPDF.textoDePDF(await a.arrayBuffer());
+          const buf = await a.arrayBuffer();
+          vista.push({ nombre: a.name, datos: buf.slice(0), ruta: window.om.rutaDeArchivo(a) });
+          const t = await window.OmPDF.textoDePDF(buf);
           if (t.replace(/\s/g, '').length < 40) sinTexto.push(a.name); else partes.push(window.OmBL.marcaArchivo(a.name) + t);
         } else if (/\.txt$/i.test(a.name)) {
           partes.push(window.OmBL.marcaArchivo(a.name) + (await a.text()));
@@ -375,6 +408,7 @@
       }
     }
     estado.archivoSet = archivos.map((a) => window.om.rutaDeArchivo(a)).filter(Boolean);
+    mostrarDocumentos(vista);
     $('#bl-texto').value = partes.join('\n\f\n');
     const notas = [archivos.length + ' archivo(s), ' + partes.length + ' leído(s)'];
     if (sinTexto.length) notas.push('escaneados sin texto: ' + sinTexto.join(', '));

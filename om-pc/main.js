@@ -461,6 +461,7 @@ function crearVentana() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      plugins: true, // visor de PDF de Chromium (el mismo de Edge/Chrome) para ver el set dentro de Om
     },
   });
   // Enlaces externos, al navegador; nunca dentro de la app.

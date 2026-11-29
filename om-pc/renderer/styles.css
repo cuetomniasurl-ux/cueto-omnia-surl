@@ -415,3 +415,14 @@ input[type=number], input[type=date], input[type=datetime-local] { padding: 8px 
 .modal-peq { max-width: 460px; }
 .set-archivos { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 8px 0 4px; font-size: 12.5px; }
 .set-archivos .sec { font-weight: 500; }
+
+/* Visor del set dentro de Om */
+.docs { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+.doc-tabs { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.doc-tab { border: 1px solid #cfd8e3; background: #fff; color: var(--navy); border-radius: 8px; padding: 5px 10px; font-size: 12.5px; cursor: pointer; }
+.doc-tab.activo { background: var(--navy); color: #fff; border-color: var(--navy); }
+.doc-tab.externo { margin-left: auto; }
+.doc-visor { flex: 1; min-height: 360px; width: 100%; border: 1px solid var(--linea); border-radius: 10px; background: #525659; }
+.entrada.con-docs .soltar { padding: 8px; }
+.entrada.con-docs .soltar p { display: none; }
+.docs.solo-tabs { flex: 0 0 auto; }

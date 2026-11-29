@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'self' blob:; connect-src 'self'">
 <title>Om</title>
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -46,6 +46,10 @@
           <p><b>Suelta aquí el set: PDF (uno o varios), RAR o ZIP</b></p>
           <p class="tenue">o</p>
           <label class="sec">Elegir archivos<input type="file" id="archivo" accept=".pdf,.txt,.rar,.zip" multiple hidden></label>
+        </div>
+        <div class="docs" id="bl-docs" hidden>
+          <div class="doc-tabs" id="bl-doc-tabs" role="tablist" aria-label="Documentos del set"></div>
+          <iframe id="bl-doc" class="doc-visor" title="Documento del set"></iframe>
         </div>
         <textarea id="bl-texto" placeholder="…o pega aquí el texto del BL o del set completo. Si hay varios BL, se separan solos."></textarea>
         <div class="fila">
