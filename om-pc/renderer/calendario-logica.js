@@ -152,6 +152,9 @@
     ['etd', /^etd$|^salida estimada$/i], ['fechaZarpe', /^zarpe$|^zarpe real$|^fecha (?:de )?zarpe$/i],
     ['etaNaviera', /^eta(?: de la)? naviera$/i], ['estado', /^(?:último )?(?:evento|estado)(?: del booking)?$/i],
     ['fuentes', /^fuentes?$/i], ['nota', /^notas?$/i],
+    // Contenedores (del portal del Mariel): Descarga = llegada a patio, Salida = extracción, Entrada = devolución.
+    ['contenedor', /^contenedor$/i], ['patio', /^descarga$|^llegada a patio$|^patio$/i],
+    ['extraccion', /^salida$|^extracci[oó]n$/i], ['devolucion', /^entrada$|^devoluci[oó]n$/i],
   ];
 
   function parsearParte(texto) {
@@ -167,6 +170,8 @@
       if (!campo) continue;
       // Un "Buque:" o "Booking:" nuevo en un bloque que ya tiene uno empieza otro bloque.
       if ((campo === 'buque' || campo === 'booking') && actual && (actual.buque || actual.booking) && !(campo === 'buque' && actual.booking && !actual.buque)) cerrar();
+      // Un "Contenedor:" empieza siempre su propio bloque (y un buque/booking tras un contenedor, otro).
+      if (actual && ((campo === 'contenedor' && Object.keys(actual).length) || ((campo === 'buque' || campo === 'booking') && actual.contenedor))) cerrar();
       actual = actual || {};
       const valor = m[2].replace(/\*/g, '').trim();
       actual[campo] = !valor || SIN_DATO.test(valor) ? null : valor;
@@ -174,7 +179,16 @@
     cerrar();
     const viajes = [];
     const bookings = [];
+    const contenedores = [];
     for (const b of bloques) {
+      if (b.contenedor) {
+        const codigo = String(b.contenedor).toUpperCase().replace(/[\s-]/g, '');
+        if (/^[A-Z]{4}\d{7}$/.test(codigo)) {
+          contenedores.push({ codigo, bl: b.bl ? String(b.bl).toUpperCase().replace(/\s+/g, '') : '',
+            patio: normalizarFecha(b.patio), extraccion: normalizarFecha(b.extraccion), devolucion: normalizarFecha(b.devolucion) });
+        }
+        continue;
+      }
       // La plantilla del pedido (NOMBRE, NÚMERO) no es un parte: se ignora.
       if (/^NOMBRE$/i.test(b.buque || '') || /^N[ÚU]MERO$/i.test(b.booking || '')) continue;
       const estado = b.estadoPortal || null;
@@ -199,7 +213,7 @@
         viajes.push({ key: claveViaje(b.buque, b.viaje), buque: norm(b.buque), viaje: norm(b.viaje), ...portal, ...comun });
       }
     }
-    return { viajes, bookings, bloques: bloques.length };
+    return { viajes, bookings, contenedores, bloques: bloques.length };
   }
 
   // Saca el parte de un archivo del seguimiento: primero el bloque <pre id="parte-om"> (o <script
@@ -259,6 +273,16 @@
       'Fuente: naviera',
       pleca,
       '(Para lo que solo tiene BL y no booking, el mismo bloque empezando por «BL: NÚMERO» en vez de «Booking:».)',
+      '',
+      'CONTENEDORES (del portal del Mariel): un bloque por contenedor con las fechas que consten.',
+      'Descarga = llegada a patio; Salida = extracción; Entrada = devolución del vacío.',
+      pleca,
+      'Contenedor: ABCU1234567',
+      'BL: NÚMERO',
+      'Descarga: dd/mm/aaaa hh:mm',
+      'Salida: dd/mm/aaaa hh:mm',
+      'Entrada: dd/mm/aaaa hh:mm',
+      pleca,
     ].join('\n');
   }
 

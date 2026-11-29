@@ -105,7 +105,39 @@
     return out;
   }
 
-  const api = { PASOS, TRAMOS, ESTADOS, desglosar, duracion, estadoDe, tramos, avisos };
+  // Fechas que trae el parte de Claude (portal del Mariel): Descarga → patio, Salida → extracción, Entrada → devolución.
+  // Se busca el contenedor por código (y BL si viene). Un mismo contenedor puede repetirse en otro embarque:
+  // sin BL, vale el que aún no está devuelto (o el más reciente). Si no está en el control y trae BL, se da de alta.
+  const DEL_PARTE = ['patio', 'extraccion', 'devolucion'];
+  function aplicarParte(lista, entradas, cuandoIso) {
+    const out = (lista || []).map((c) => ({ ...c, pasos: { ...(c.pasos || {}) }, cambios: [...(c.cambios || [])] }));
+    const cambios = [];
+    const avisos = [];
+    for (const e of entradas || []) {
+      if (!e || !e.codigo || !DEL_PARTE.some((k) => e[k])) continue;
+      let cands = out.filter((c) => c.codigo === e.codigo && (!e.bl || c.bl === e.bl));
+      let c = cands.find((x) => !x.pasos.devolucion) || cands.sort((a, b) => (b.creado || 0) - (a.creado || 0))[0];
+      if (!c) {
+        if (!e.bl) { avisos.push('Contenedor ' + e.codigo + ': no está en el control y el parte no trae su BL, se ignora.'); continue; }
+        c = { id: 'CT-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), bl: e.bl, codigo: e.codigo, tipo: '', pasos: {}, nota: '',
+          creado: Date.now(), actualizado: Date.now(), cambios: [{ cuando: cuandoIso, paso: 'alta', antes: '', despues: 'Añadido por el parte de Claude' }] };
+        out.push(c);
+        cambios.push({ key: e.codigo, nombre: 'alta', antes: '', despues: 'BL ' + e.bl });
+      }
+      for (const k of DEL_PARTE) {
+        const v = e[k];
+        if (!v || c.pasos[k] === v) continue;
+        const antes = c.pasos[k] || '';
+        c.pasos[k] = v;
+        c.actualizado = Date.now();
+        c.cambios.push({ cuando: cuandoIso, paso: k, antes, despues: v, nota: 'parte de Claude (portal del Mariel)' });
+        cambios.push({ key: e.codigo, nombre: (PASOS.find((p) => p[0] === k) || [k, k])[1], antes, despues: v });
+      }
+    }
+    return { contenedores: out, cambios, avisos };
+  }
+
+  const api = { PASOS, TRAMOS, ESTADOS, desglosar, duracion, estadoDe, tramos, avisos, aplicarParte };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OmContLogica = api;
 })(typeof window !== 'undefined' ? window : globalThis);

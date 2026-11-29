@@ -287,8 +287,8 @@
   function aplicarParte(textoArchivo, origen) {
     const texto = typeof textoArchivo === 'string' ? textoArchivo : $('#cal-parte-texto').value;
     const p = K.parsearParte(texto);
-    if (!p.viajes.length && !p.bookings.length) {
-      $('#cal-estado').textContent = 'No encontré ningún bloque de buque ni de booking ' + (origen ? 'en el ' + origen.toLowerCase() : 'en ese texto') + '. Revisa que sea el parte de Claude con «Buque:» / «Booking:».';
+    if (!p.viajes.length && !p.bookings.length && !p.contenedores.length) {
+      $('#cal-estado').textContent = 'No encontré ningún bloque de buque, booking ni contenedor ' + (origen ? 'en el ' + origen.toLowerCase() : 'en ese texto') + '. Revisa que sea el parte de Claude con «Buque:» / «Booking:».';
       return false;
     }
     const cuando = new Date().toISOString();
@@ -328,13 +328,18 @@
       if (v) Object.assign(g, { buque: v.buque, viaje: v.viaje, naviera: v.naviera || g.naviera });
     }
     datos().viajes = ap.viajes;
-    const cambios = [...ap.resumen, ...cambiosBk];
+    // Contenedores: Descarga → patio, Salida → extracción, Entrada → devolución.
+    const ct = window.OmContLogica.aplicarParte(datos().contenedores, p.contenedores, cuando);
+    datos().contenedores = ct.contenedores;
+    avisos.push(...ct.avisos);
+    const cambios = [...ap.resumen, ...cambiosBk, ...ct.cambios];
     datos().ultimaActualizacion = { cuando, cambios: cambios.length, avisos };
-    A.guardar({ viajes: datos().viajes, bookings: bookings(), ultimaActualizacion: datos().ultimaActualizacion });
+    A.guardar({ viajes: datos().viajes, bookings: bookings(), contenedores: datos().contenedores, ultimaActualizacion: datos().ultimaActualizacion });
+    if (window.OmContenedores && document.querySelector('#vista-contenedores.activa')) window.OmContenedores.pintar();
     $('#cal-parte-texto').value = '';
     $('#cal-pegar-panel').hidden = true;
     $('#cal-pedido-panel').hidden = true;
-    $('#cal-estado').textContent = '✔ Parte aplicado ' + new Date().toLocaleString('es-ES') + (origen ? ' · ' + origen : '') + ' · ' + p.viajes.length + ' buque(s), ' + p.bookings.length + ' booking(s), ' + cambios.length + ' cambio(s).';
+    $('#cal-estado').textContent = '✔ Parte aplicado ' + new Date().toLocaleString('es-ES') + (origen ? ' · ' + origen : '') + ' · ' + p.viajes.length + ' buque(s), ' + p.bookings.length + ' booking(s), ' + p.contenedores.length + ' contenedor(es), ' + cambios.length + ' cambio(s).';
     pintarResultado({ avisos }, cambios);
     pintar();
     return true;
