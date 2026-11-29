@@ -165,9 +165,13 @@ ipcMain.handle('pdf:guardar', async (e, { nombre, html, horizontal }) => {
   const padre = BrowserWindow.fromWebContents(e.sender);
   const destino = await dialog.showSaveDialog(padre, { defaultPath: nombre || 'Reporte Om.pdf', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
   if (destino.canceled || !destino.filePath) return false;
-  const logo = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'build', 'icon.png')).toString('base64');
+  const aj = leer().ajustes || {};
+  const foto = /^data:image\/(png|jpeg|webp);base64,/.test(aj.foto || '') ? aj.foto : '';
+  const logo = foto || 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'build', 'icon.png')).toString('base64');
+  const marca = String(aj.nombreMarca || '').trim() || 'Cueto Omnia SURL';
+  const escH = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const tmp = path.join(app.getPath('temp'), 'om-reporte-' + Date.now() + '.html');
-  fs.writeFileSync(tmp, String(html).replace('{{LOGO}}', logo), 'utf8');
+  fs.writeFileSync(tmp, String(html).replace('{{LOGO}}', logo).split('{{MARCA}}').join(escH(marca)), 'utf8');
   const win = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true, contextIsolation: true } });
   try {
     await win.loadFile(tmp);
@@ -175,7 +179,7 @@ ipcMain.handle('pdf:guardar', async (e, { nombre, html, horizontal }) => {
       pageSize: 'A4', landscape: !!horizontal, printBackground: true,
       margins: { top: 0.5, bottom: 0.6, left: 0.5, right: 0.5 },
       displayHeaderFooter: true, headerTemplate: '<span></span>',
-      footerTemplate: '<div style="font-size:8px;color:#5f6b7a;width:100%;text-align:center;font-family:Segoe UI,Arial">Om · Cueto Omnia SURL — página <span class="pageNumber"></span> de <span class="totalPages"></span></div>',
+      footerTemplate: '<div style="font-size:8px;color:#5f6b7a;width:100%;text-align:center;font-family:Segoe UI,Arial">Om · ' + escH(marca) + ' — página <span class="pageNumber"></span> de <span class="totalPages"></span></div>',
     });
     fs.writeFileSync(destino.filePath, pdf);
     shell.openPath(destino.filePath);

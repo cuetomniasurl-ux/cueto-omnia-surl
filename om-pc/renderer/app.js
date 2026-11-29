@@ -884,7 +884,48 @@
     $('#aj-vacios').checked = !!a.ocultarVacios;
     $('#aj-exp-ruta').textContent = a.carpetaExpedientes || 'Sin elegir';
     $('#aj-seg-ruta').textContent = a.archivoSeguimiento || 'Sin elegir';
+    $('#aj-marca').value = a.nombreMarca || '';
+    pintarMarca();
   }
+  // Nombre y foto del menú (y de los PDF).
+  const FOTO_OM = '../build/icon.png';
+  function pintarMarca() {
+    const a = estado.datos.ajustes;
+    const foto = a.foto || FOTO_OM;
+    $('#marca-foto').src = foto;
+    $('#aj-foto-ver').src = foto;
+    $('#marca-nombre').textContent = String(a.nombreMarca || '').trim() || 'Cueto Omnia SURL';
+  }
+  $('#aj-marca').addEventListener('change', (e) => {
+    estado.datos.ajustes.nombreMarca = e.target.value.trim();
+    guardar({ ajustes: { nombreMarca: estado.datos.ajustes.nombreMarca } });
+    pintarMarca();
+  });
+  // La foto se recorta en cuadrado y se reduce a 256 px para que no pese.
+  $('#aj-foto').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.onload = () => {
+      const lado = Math.min(img.naturalWidth, img.naturalHeight);
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      c.getContext('2d').drawImage(img, (img.naturalWidth - lado) / 2, (img.naturalHeight - lado) / 2, lado, lado, 0, 0, 256, 256);
+      URL.revokeObjectURL(url);
+      estado.datos.ajustes.foto = c.toDataURL('image/png');
+      guardar({ ajustes: { foto: estado.datos.ajustes.foto } });
+      pintarMarca();
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); aviso('No pude abrir esa imagen. Prueba con un PNG o JPG.'); };
+    img.src = url;
+  });
+  $('#aj-foto-quitar').addEventListener('click', () => {
+    estado.datos.ajustes.foto = '';
+    guardar({ ajustes: { foto: '' } });
+    pintarMarca();
+  });
   $('#aj-separador').addEventListener('change', (e) => {
     estado.datos.ajustes.separador = e.target.value || '━━━━━━━━━━━━━━━━━━━━';
     guardar({ ajustes: { separador: estado.datos.ajustes.separador } });

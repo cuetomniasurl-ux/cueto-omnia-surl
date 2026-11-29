@@ -518,3 +518,8 @@ input[type=number], input[type=date], input[type=datetime-local] { padding: 8px 
 .cc-notas { grid-column: 1 / -1; }
 .cc-texto { width: 100%; font-family: var(--mono); font-size: 12px; margin: 8px 0; }
 .cc-resumen-cot { font-weight: 600; color: var(--navy); }
+
+/* Ajustes: nombre y foto */
+.aj-foto { align-items: center; gap: 12px; }
+.aj-foto img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px rgba(200,121,29,.45); }
+.boton-archivo { cursor: pointer; display: inline-flex; align-items: center; }

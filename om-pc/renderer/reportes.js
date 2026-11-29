@@ -34,7 +34,7 @@
 
   function documento(titulo, subtitulo, filtros, cuerpo) {
     return '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>' + esc(titulo) + '</title><style>' + CSS + '</style></head><body>' +
-      '<header><img src="{{LOGO}}" alt=""><div><h1>' + esc(titulo) + '</h1><div class="sub">' + esc(subtitulo || 'Om · Cueto Omnia SURL') + '</div></div>' +
+      '<header><img src="{{LOGO}}" alt=""><div><h1>' + esc(titulo) + '</h1><div class="sub">' + (subtitulo ? esc(subtitulo) : 'Om · {{MARCA}}') + '</div></div>' +
       '<div class="der">Generado el<br><b>' + esc(hoyTexto()) + '</b></div></header>' +
       (filtros && filtros.length ? '<div class="filtros">Filtros: ' + filtros.map(esc).join(' · ') + '</div>' : '') +
       cuerpo + '</body></html>';

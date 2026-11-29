@@ -9,8 +9,8 @@
 <body>
 <aside class="lateral">
   <div class="marca">
-    <img src="../build/icon.png" alt="">
-    <div><b>Om</b><span>Cueto Omnia SURL</span></div>
+    <img id="marca-foto" src="../build/icon.png" alt="">
+    <div><b>Om</b><span id="marca-nombre">Cueto Omnia SURL</span></div>
   </div>
   <nav>
     <button class="nav activo" data-vista="chat"><span class="ico">💬</span>Om</button>
@@ -316,6 +316,17 @@
   <section class="vista" id="vista-ajustes">
     <header class="cab"><h1>Ajustes</h1></header>
     <div class="panel ajustes">
+      <h2>Nombre y foto</h2>
+      <p class="tenue">El nombre que sale debajo de «Om» en el menú y en los PDF, y la foto de Om.</p>
+      <label class="campo">Nombre
+        <input id="aj-marca" type="text" placeholder="Cueto Omnia SURL" maxlength="60">
+      </label>
+      <div class="fila aj-foto">
+        <img id="aj-foto-ver" src="../build/icon.png" alt="Foto de Om">
+        <label class="sec boton-archivo">Cambiar foto<input type="file" id="aj-foto" accept="image/png,image/jpeg,image/webp" hidden></label>
+        <button class="sec" id="aj-foto-quitar">Volver a la foto de Om</button>
+      </div>
+
       <h2>Extractos</h2>
       <label class="campo">Pleca (separador entre bloques)
         <input id="aj-separador" type="text">
