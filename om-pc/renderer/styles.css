@@ -467,3 +467,31 @@ input[type=number], input[type=date], input[type=datetime-local] { padding: 8px 
 .mt-obs p { margin: 6px 0 0; }
 .mt-obs-cab { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .mt-quitar { color: #b42515; font-size: 12px; margin-top: 4px; }
+
+/* Parte de las 4 */
+#vista-parte .panel { margin-bottom: 16px; }
+.pt-cab { margin-bottom: 10px; color: var(--navy); }
+.pt-clientes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.pt-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #cfd8e3; background: #fff; color: var(--navy); border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
+.pt-chip input { margin: 0; }
+.pt-chip.activo { background: var(--navy); color: #fff; border-color: var(--navy); }
+.pt-resumen { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 1200px) { .pt-resumen { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.pt-punto { border: 1px solid var(--linea); border-radius: 10px; padding: 10px; background: #f7f9fc; opacity: .6; }
+.pt-punto.hay { opacity: 1; background: #fff; border-color: #c9d6e6; }
+.pt-punto.camino.hay { border-color: #9cc0e0; }
+.pt-punto.total { opacity: 1; background: var(--navy); color: #fff; border-color: var(--navy); }
+.pt-punto b { display: block; font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pt-punto span { font-size: 11.5px; }
+.pt-alerta { border-left: 4px solid #d9a441; }
+.pt-seccion { border-top: 1px solid var(--linea); padding: 10px 0; }
+.pt-seccion:first-child { border-top: 0; }
+.pt-seccion.vacia h3 { opacity: .55; }
+.pt-seccion h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 15px; color: var(--navy); }
+.pt-num { width: 28px; height: 28px; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; font-size: 13px; flex: none; }
+.pt-cuenta { margin-left: auto; font-variant-numeric: tabular-nums; }
+.pt-fila { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; padding: 8px 0 8px 38px; border-top: 1px dashed #eef1f5; font-size: 13px; }
+.pt-fila-info { flex: 1; min-width: 280px; }
+.pt-conts { font-family: var(--mono); font-size: 12px; margin-top: 2px; word-break: break-all; }
+.pt-fila-ctl { display: flex; flex-direction: column; gap: 6px; width: 340px; max-width: 100%; }
+.pt-nota { font-size: 12.5px; }

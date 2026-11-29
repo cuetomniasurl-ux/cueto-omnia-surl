@@ -194,7 +194,27 @@
     return { nombre: 'Om-metas-' + hoyArchivo() + '.pdf', horizontal: true, html: documento('Metas de eficiencia de importaciones', 'En días hábiles (sábado y domingo no cuentan)', [], cuerpo) };
   }
 
-  const GENERADORES = { extractos, historial, contenedores, cuentas, calendario, metas };
+  // ---------- Parte de las 4 ----------
+  function parte() {
+    if (!window.OmParte) return null;
+    const { r, fecha, clientes } = window.OmParte.reporte();
+    const P = window.OmParteLogica;
+    let cuerpo = '<div class="tarjetas">' + P.PUNTOS.map(([n, nom]) => '<div class="tarjeta"><span>' + n + ' · ' + esc(nom) + '</span><b>' + r.porPunto[n] + '</b></div>').join('') +
+      '<div class="tarjeta"><span>Total en puerto</span><b class="mal">' + r.enPuerto + '</b></div><div class="tarjeta"><span>Total general</span><b>' + r.total + '</b></div></div>';
+    const filasDe = (fs) => fs.map((f) => [f.producto || 'Carga', f.bl, f.cliente || '—', f.buque ? f.buque + (f.viaje ? ' / ' + f.viaje : '') : '—', f.punto === 10 ? P.fechaCorta(f.eta) || '—' : f.manifiesto || '—', f.conts.length + ': ' + f.conts.join(', '), f.nota || '—']);
+    for (const [n, nom] of P.PUNTOS) {
+      const fs = r.filas.filter((f) => f.punto === n);
+      cuerpo += '<h2>' + n + '. ' + esc(nom) + ' — ' + r.porPunto[n] + ' contenedor(es)</h2>';
+      const filas = filasDe(fs);
+      if (n === 10) r.sinSet.forEach((b) => filas.push([b.producto || 'Carga', b.numero ? 'booking ' + b.numero : b.bl, b.cliente || '—', b.buque ? b.buque + (b.viaje ? ' / ' + b.viaje : '') : '—', P.fechaCorta(b.eta) || '—', 'sin set', b.estado || '—']));
+      if (filas.length) cuerpo += tabla(['Carga', 'BL', 'Cliente', 'Buque / viaje', n === 10 ? 'ETA' : 'Manifiesto', 'Contenedores', 'Motivo / nota'], filas);
+    }
+    if (r.sinClasificar) cuerpo += '<h2 class="alerta">En puerto sin clasificar — ' + r.sinClasificar + ' contenedor(es)</h2>' + tabla(['Carga', 'BL', 'Cliente', 'Buque / viaje', 'Manifiesto', 'Contenedores', 'Nota'], filasDe(r.filas.filter((f) => f.punto === 0)));
+    cuerpo += '<p><b>TOTAL DE CONTENEDORES EN PUERTO: ' + r.enPuerto + '. TOTAL GENERAL: ' + r.total + '.</b></p>';
+    return { nombre: 'Parte-importaciones-' + hoyArchivo() + '.pdf', horizontal: true, html: documento('Estado de situación de importaciones — 4:00 p.m.', fecha, clientes.length ? ['Clientes: ' + clientes.join(', ')] : [], cuerpo) };
+  }
+
+  const GENERADORES = { extractos, historial, contenedores, cuentas, calendario, metas, parte };
 
   async function generar(seccion) {
     const r = GENERADORES[seccion] && GENERADORES[seccion]();

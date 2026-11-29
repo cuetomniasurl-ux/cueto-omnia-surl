@@ -20,6 +20,7 @@
     <button class="nav" data-vista="contenedores"><span class="ico">🚛</span>Contenedores</button>
     <button class="nav" data-vista="cuentas"><span class="ico">💵</span>Cuentas por pagar</button>
     <button class="nav" data-vista="metas"><span class="ico">🎯</span>Metas de eficiencia</button>
+    <button class="nav" data-vista="parte"><span class="ico">🕓</span>Parte de las 4</button>
     <button class="nav" data-vista="ajustes"><span class="ico">⚙️</span>Ajustes</button>
   </nav>
   <div class="modo" id="modo"></div>
@@ -256,6 +257,22 @@
     </div>
   </section>
 
+  <!-- PARTE DE LAS 4 -->
+  <section class="vista" id="vista-parte">
+    <header class="cab"><h1>Parte de las 4</h1><p>Estado de situación de importaciones: todos los contenedores en los 10 puntos de siempre. Lo liberado, lo que está en camino y lo que llegó sin manifiesto lo pone Om; en lo demás que está en puerto, marca qué está pendiente y el motivo.</p><button class="pri peq" id="pt-copiar">Copiar parte</button><button class="sec peq" id="pt-txt">Guardar .txt</button><button class="sec peq" data-pdf="parte">📄 PDF</button></header>
+    <div class="panel">
+      <div class="pt-cab"><b id="pt-fecha"></b></div>
+      <div class="pt-clientes" id="pt-clientes" aria-label="Filtrar por cliente (uno o varios)"></div>
+      <div class="pt-resumen" id="pt-resumen"></div>
+    </div>
+    <div class="panel pt-alerta" id="pt-sinclasificar" hidden>
+      <h2 class="cu-h2">⚠ En puerto sin clasificar: <span id="pt-sinclasificar-n"></span> contenedor(es)</h2>
+      <p class="tenue">Estos contenedores ya están en puerto (el buque arribó o tienen fecha de patio) y no están liberados. Elige qué está pendiente para que entren en su punto.</p>
+      <div id="pt-sinclasificar-lista"></div>
+    </div>
+    <div class="panel" id="pt-puntos"></div>
+  </section>
+
   <!-- METAS -->
   <section class="vista" id="vista-metas">
     <header class="cab"><h1>Metas de eficiencia</h1><p>Tres metas por contenedor, en días hábiles (sábado y domingo no cuentan), calculadas con las fechas de Contenedores y el arribo del Calendario.</p><button class="sec peq" data-pdf="metas">📄 PDF</button></header>
@@ -363,6 +380,8 @@
 <script src="importar-logica.js"></script>
 <script src="calendario-logica.js"></script>
 <script src="calendario.js"></script>
+<script src="parte-logica.js"></script>
+<script src="parte.js"></script>
 <script src="metas-logica.js"></script>
 <script src="metas.js"></script>
 <script src="reportes.js"></script>
