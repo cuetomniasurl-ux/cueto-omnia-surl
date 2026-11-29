@@ -18,7 +18,7 @@
   // Bookings enlazados a un BL guardado: por el número de booking que trae el BL o el BL puesto a mano.
   function blDeBooking(b) {
     if (b.bl) return b.bl;
-    const x = datos().extractos.find((e) => e.datos.booking && e.datos.booking.toUpperCase() === String(b.numero).toUpperCase());
+    const x = K.extractoDeBooking(b, datos().extractos);
     return x ? x.datos.bl : '';
   }
 
@@ -30,7 +30,7 @@
     return !!bl && datos().extractos.some((e) => String(e.datos.bl || '').toUpperCase() === bl.toUpperCase());
   }
   // Entrada del seguimiento a la que va un bloque del parte: por booking o, si no trae, por BL.
-  const entradaDe = (e) => bookings().find((x) => (e.numero && x.numero === e.numero) || (!e.numero && e.bl && String(x.bl || '').toUpperCase() === e.bl));
+  const entradaDe = (e) => bookings().find((x) => (e.numero && K.mismoBooking(x.numero, e.numero)) || (!e.numero && e.bl && String(x.bl || '').toUpperCase() === e.bl));
 
   // Buque/viaje del booking: el que dio la naviera o, si no, el de su BL enlazado.
   function buqueDeBooking(b) {
@@ -42,7 +42,8 @@
 
   function todos() {
     const desdeBL = K.viajesDesdeBL(datos().extractos, datos().contenedores);
-    const conBookings = K.añadirBookings(desdeBL, bookings());
+    // Los bookings que ya tienen su BL guardado van en el calendario por el BL (no dos veces).
+    const conBookings = K.añadirBookings(desdeBL, bookings().filter((b) => !tieneSet(b)));
     return K.combinar(conBookings, guardados()).map((v) => ({ ...v, cls: K.clasificar(v) }));
   }
 
@@ -207,7 +208,7 @@
     const bl = $('#bk-bl').value.trim().toUpperCase().replace(/\s+/g, '');
     if (!numero && !bl) { A.aviso('Escribe el booking o el BL'); return; }
     // Solo se comprueba que no esté repetido.
-    if (numero && bookings().some((b) => b.numero === numero)) { A.aviso('El booking ' + numero + ' ya está en seguimiento'); return; }
+    if (numero && bookings().some((b) => K.mismoBooking(b.numero, numero))) { A.aviso('El booking ' + numero + ' ya está en seguimiento'); return; }
     if (bl && bookings().some((b) => String(b.bl || '').toUpperCase() === bl)) { A.aviso('El BL ' + bl + ' ya está en seguimiento'); return; }
     bookings().push({
       numero, bl, naviera: $('#bk-naviera').value.trim().toUpperCase(),

@@ -130,7 +130,9 @@
       const blSolo = up(b.bl);
       if (!numero && !blSolo) continue;
       // Sin booking: la entrada se identifica por su BL (solo se evita repetirla).
-      const x = d.bookings.find((y) => (numero ? up(y.numero) === numero : !y.numero && up(y.bl) === blSolo));
+      // Mismo booking aunque esté escrito distinto ("MIA 9315687 A" = "MIA9315687A").
+      const nb = (s) => up(s).replace(/[^A-Z0-9]/g, '');
+      const x = d.bookings.find((y) => (numero ? nb(y.numero) === nb(numero) : !y.numero && up(y.bl) === blSolo));
       const campos = { naviera: up(b.naviera), cliente: txt(b.cliente), producto: txt(b.producto), buque: up(b.buque), viaje: up(b.viaje), bl: up(b.bl), estado: txt(b.estado) };
       if (!x) { d.bookings.push({ numero, ...campos, creado: ya, cambios: [], importado: true }); r.bookings.nuevos++; continue; }
       let cambio = false;

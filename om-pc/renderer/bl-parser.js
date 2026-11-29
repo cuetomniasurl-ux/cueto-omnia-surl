@@ -481,6 +481,11 @@
       const pl = plantillaSinEtiquetas(lineas);
       if (pl) for (const [k, v] of Object.entries(pl)) if (v) r[k] = v;
     }
+    // Borrador con "SDR26TRCU104928-2" (BL) y "SDR26TRCU104928" suelto (booking).
+    if (!r.booking && /-\d{1,3}$/.test(r.bl)) {
+      const base = r.bl.replace(/-\d{1,3}$/, '');
+      if (new RegExp('(?:^|\\s)' + base + '(?![-\\w])', 'm').test(t.toUpperCase())) r.booking = base;
+    }
     // Varios contenedores: totales.
     const nCont = (r.contenedores.match(/[A-Z]{4}\d{7}/g) || []).length;
     const tot = totales(t, nCont);

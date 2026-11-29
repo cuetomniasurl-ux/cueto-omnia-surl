@@ -132,3 +132,19 @@ assert.strictEqual(K.parteDeArchivo('Buque: X\nViaje: 1').origen, 'texto');
 assert.strictEqual(K.parteDeArchivo('<script type="text/plain" id="parte-om">Booking: 123</script>').texto, 'Booking: 123');
 assert.match(K.pedidoParte([], [], 'x'), /<pre id="parte-om" hidden>/);
 console.log('OK: archivo del seguimiento');
+
+// Bookings: el mismo número escrito distinto y el booking dentro del BL (Seaboard).
+{
+  const K2 = require('../renderer/calendario-logica.js');
+  assert.ok(K2.mismoBooking('MIA 9315687 A', 'MIA9315687A'));
+  assert.ok(K2.mismoBooking('MIA 9315687 A', '9315687A'));
+  assert.ok(K2.mismoBooking('cat40287311', 'CAT40287311'));
+  assert.ok(!K2.mismoBooking('MIA 9315687 A', 'MIA 9315688 A'));
+  assert.ok(!K2.mismoBooking('', '9315687A'));
+  const ext = [{ datos: { bl: 'SMLU9315687A', booking: '9315687A' } }, { datos: { bl: 'CWPS26282607', booking: 'CAT40287311' } }, { datos: { bl: 'SMLU9269407A', booking: '' } }];
+  assert.strictEqual(K2.extractoDeBooking({ numero: 'MIA 9315687 A' }, ext).datos.bl, 'SMLU9315687A');
+  assert.strictEqual(K2.extractoDeBooking({ numero: 'CAT40287311' }, ext).datos.bl, 'CWPS26282607');
+  assert.strictEqual(K2.extractoDeBooking({ numero: 'MIA 9269407 A' }, ext).datos.bl, 'SMLU9269407A'); // por el número dentro del BL
+  assert.strictEqual(K2.extractoDeBooking({ numero: 'MIA 9313004 A' }, ext), null);
+  console.log('OK: bookings enlazados con su BL');
+}

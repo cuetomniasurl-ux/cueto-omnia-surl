@@ -34,6 +34,29 @@
     return [...mapa.values()];
   }
 
+  // ---------- Bookings: el mismo número escrito de formas distintas ----------
+  // "MIA 9315687 A" (seguimiento), "MIA9315687A" (a mano) y "9315687A" (leído del BL) son el mismo booking.
+  const normBk = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const nucleoBk = (s) => (normBk(s).match(/\d{5,}/g) || []).sort((a, b) => b.length - a.length)[0] || '';
+  function mismoBooking(a, b) {
+    const A = normBk(a);
+    const B = normBk(b);
+    if (!A || !B) return false;
+    if (A === B) return true;
+    const na = nucleoBk(A);
+    return na.length >= 6 && na === nucleoBk(B);
+  }
+  // En Seaboard el número del booking va dentro del BL: MIA 9315687 A ↔ SMLU9315687A.
+  const bookingEnBL = (bk, bl) => { const n = nucleoBk(bk); return n.length >= 7 && normBk(bl).includes(n); };
+  // BL guardado que corresponde a un booking: el que lo trae (o el que lo lleva en su número).
+  function extractoDeBooking(b, extractos) {
+    if (!b) return null;
+    if (b.bl) return (extractos || []).find((e) => e && e.datos && normBk(e.datos.bl) === normBk(b.bl)) || null;
+    if (!b.numero) return null;
+    return (extractos || []).find((e) => e && e.datos && mismoBooking(e.datos.booking, b.numero)) ||
+      (extractos || []).find((e) => e && e.datos && bookingEnBL(b.numero, e.datos.bl)) || null;
+  }
+
   // Bookings (antes de tener BL): en cuanto la naviera les asigna buque/viaje, su viaje lleva carga.
   function añadirBookings(viajes, bookings) {
     const out = viajes.map((v) => ({ ...v, bookings: [...(v.bookings || [])] }));
@@ -237,7 +260,7 @@
     ].join('\n');
   }
 
-  const api = { parteDeArchivo, parsearParte, pedidoParte, claveViaje, viajesDesdeBL, añadirBookings, combinar, clasificar, aplicar, normalizarFecha, CAMPOS };
+  const api = { mismoBooking, bookingEnBL, extractoDeBooking, parteDeArchivo, parsearParte, pedidoParte, claveViaje, viajesDesdeBL, añadirBookings, combinar, clasificar, aplicar, normalizarFecha, CAMPOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OmCalLogica = api;
 })(typeof window !== 'undefined' ? window : globalThis);
