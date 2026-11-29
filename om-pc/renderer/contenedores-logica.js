@@ -108,13 +108,20 @@
   // Fechas que trae el parte de Claude (portal del Mariel): Descarga → patio, Salida → extracción, Entrada → devolución.
   // Se busca el contenedor por código (y BL si viene). Un mismo contenedor puede repetirse en otro embarque:
   // sin BL, vale el que aún no está devuelto (o el más reciente). Si no está en el control y trae BL, se da de alta.
-  const DEL_PARTE = ['patio', 'extraccion', 'devolucion'];
+  const DEL_PARTE = ['patio', 'liberacion', 'extraccion', 'devolucion'];
   function aplicarParte(lista, entradas, cuandoIso) {
     const out = (lista || []).map((c) => ({ ...c, pasos: { ...(c.pasos || {}) }, cambios: [...(c.cambios || [])] }));
     const cambios = [];
     const avisos = [];
     for (const e of entradas || []) {
-      if (!e || !e.codigo || !DEL_PARTE.some((k) => e[k])) continue;
+      if (!e || !DEL_PARTE.some((k) => e[k])) continue;
+      // Por BL (sin contenedor): se expande a cada contenedor de ese BL que no esté devuelto.
+      if (!e.codigo) {
+        const delBL = e.bl ? out.filter((c) => c.bl === e.bl) : [];
+        if (!delBL.length) { if (e.bl) avisos.push('BL ' + e.bl + ': no tiene contenedores en el control, se ignora su ' + DEL_PARTE.filter((k) => e[k]).map((k) => (PASOS.find((p) => p[0] === k) || [k, k])[1].toLowerCase()).join(', ') + '.'); continue; }
+        for (const c of delBL) poner(c, e);
+        continue;
+      }
       let cands = out.filter((c) => c.codigo === e.codigo && (!e.bl || c.bl === e.bl));
       let c = cands.find((x) => !x.pasos.devolucion) || cands.sort((a, b) => (b.creado || 0) - (a.creado || 0))[0];
       if (!c) {
@@ -124,6 +131,9 @@
         out.push(c);
         cambios.push({ key: e.codigo, nombre: 'alta', antes: '', despues: 'BL ' + e.bl });
       }
+      poner(c, e);
+    }
+    function poner(c, e) {
       for (const k of DEL_PARTE) {
         const v = e[k];
         if (!v || c.pasos[k] === v) continue;
@@ -131,7 +141,7 @@
         c.pasos[k] = v;
         c.actualizado = Date.now();
         c.cambios.push({ cuando: cuandoIso, paso: k, antes, despues: v, nota: 'parte de Claude (portal del Mariel)' });
-        cambios.push({ key: e.codigo, nombre: (PASOS.find((p) => p[0] === k) || [k, k])[1], antes, despues: v });
+        cambios.push({ key: c.codigo, nombre: (PASOS.find((p) => p[0] === k) || [k, k])[1], antes, despues: v });
       }
     }
     return { contenedores: out, cambios, avisos };

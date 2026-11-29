@@ -54,3 +54,19 @@ console.log('OK: contenedores');
   assert.strictEqual(r.contenedores[0].cambios.length, 2);
   console.log('OK: contenedores desde el parte de Claude');
 }
+
+// Transferencia = liberación (por contenedor o por BL entero).
+{
+  const Kc = require('../renderer/calendario-logica.js');
+  const pp = Kc.parsearParte('━━━━\nContenedor: XXXU9920023\nBL: CWPS26282607\nTransferencia: 27/11/2026 11:00\n━━━━\nBL: SDR26TRCU634397-2\nTransferencia: 28/11/2026 09:30\n━━━━');
+  const lista = [
+    { codigo: 'XXXU9920023', bl: 'CWPS26282607', pasos: { patio: '2026-11-26T01:50' }, cambios: [] },
+    { codigo: 'GESU5406342', bl: 'SDR26TRCU634397-2', pasos: {}, cambios: [] },
+    { codigo: 'GESU5406343', bl: 'SDR26TRCU634397-2', pasos: {}, cambios: [] },
+  ];
+  const r = K.aplicarParte(lista, pp.contenedores, '2026-11-29T10:00:00Z');
+  assert.strictEqual(r.contenedores[0].pasos.liberacion, '2026-11-27T11:00');
+  assert.strictEqual(r.contenedores[1].pasos.liberacion, '2026-11-28T09:30');
+  assert.strictEqual(r.contenedores[2].pasos.liberacion, '2026-11-28T09:30');
+  console.log('OK: transferencia = liberación');
+}

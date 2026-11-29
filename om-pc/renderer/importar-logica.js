@@ -380,9 +380,10 @@
     for (const c of p.contenedores || []) {
       const ps = c.pasos || {};
       const l = ['Contenedor: ' + val(c, 'codigo', 'contenedor'), 'BL: ' + val(c, 'bl'),
-        'Descarga: ' + (val(c, 'descarga', 'patio') || val(ps, 'patio')), 'Salida: ' + (val(c, 'salida', 'extraccion') || val(ps, 'extraccion')),
+        'Descarga: ' + (val(c, 'descarga', 'patio') || val(ps, 'patio')),
+        'Transferencia: ' + (val(c, 'transferencia', 'liberacion') || val(ps, 'liberacion')), 'Salida: ' + (val(c, 'salida', 'extraccion') || val(ps, 'extraccion')),
         'Entrada: ' + (val(c, 'entrada', 'devolucion') || val(ps, 'devolucion'))].filter((x) => !/:\s*$/.test(x));
-      if (/^Contenedor:/.test(l[0]) && l.some((x) => /^(Descarga|Salida|Entrada):/.test(x))) bloques.push(l.join('\n'));
+      if (/^Contenedor:/.test(l[0]) && l.some((x) => /^(Descarga|Transferencia|Salida|Entrada):/.test(x))) bloques.push(l.join('\n'));
     }
     const texto = bloques.map((b) => pleca + '\n' + b).join('\n') + (bloques.length ? '\n' + pleca : '');
     return (typeof p.parte === 'string' ? p.parte + '\n' : '') + texto;

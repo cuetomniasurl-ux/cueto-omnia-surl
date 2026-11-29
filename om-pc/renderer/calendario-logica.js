@@ -152,8 +152,10 @@
     ['etd', /^etd$|^salida estimada$/i], ['fechaZarpe', /^zarpe$|^zarpe real$|^fecha (?:de )?zarpe$/i],
     ['etaNaviera', /^eta(?: de la)? naviera$/i], ['estado', /^(?:último )?(?:evento|estado)(?: del booking)?$/i],
     ['fuentes', /^fuentes?$/i], ['nota', /^notas?$/i],
-    // Contenedores (del portal del Mariel): Descarga = llegada a patio, Salida = extracción, Entrada = devolución.
+    // Contenedores (del portal del Mariel): Descarga = llegada a patio, Transferencia = liberación,
+    // Salida = extracción, Entrada = devolución.
     ['contenedor', /^contenedor$/i], ['patio', /^descarga$|^llegada a patio$|^patio$/i],
+    ['liberacion', /^transferencias?$|^fecha (?:de )?transferencia$|^liberaci[oó]n$/i],
     ['extraccion', /^salida$|^extracci[oó]n$/i], ['devolucion', /^entrada$|^devoluci[oó]n$/i],
   ];
 
@@ -185,9 +187,14 @@
         const codigo = String(b.contenedor).toUpperCase().replace(/[\s-]/g, '');
         if (/^[A-Z]{4}\d{7}$/.test(codigo)) {
           contenedores.push({ codigo, bl: b.bl ? String(b.bl).toUpperCase().replace(/\s+/g, '') : '',
-            patio: normalizarFecha(b.patio), extraccion: normalizarFecha(b.extraccion), devolucion: normalizarFecha(b.devolucion) });
+            patio: normalizarFecha(b.patio), liberacion: normalizarFecha(b.liberacion), extraccion: normalizarFecha(b.extraccion), devolucion: normalizarFecha(b.devolucion) });
         }
         continue;
+      }
+      // Transferencia (liberación) dada por BL, sin contenedor: vale para todos los contenedores de ese BL.
+      if (b.bl && (b.liberacion || b.patio || b.extraccion || b.devolucion)) {
+        contenedores.push({ codigo: '', bl: String(b.bl).toUpperCase().replace(/\s+/g, ''), porBL: true,
+          patio: normalizarFecha(b.patio), liberacion: normalizarFecha(b.liberacion), extraccion: normalizarFecha(b.extraccion), devolucion: normalizarFecha(b.devolucion) });
       }
       // La plantilla del pedido (NOMBRE, NÚMERO) no es un parte: se ignora.
       if (/^NOMBRE$/i.test(b.buque || '') || /^N[ÚU]MERO$/i.test(b.booking || '')) continue;
@@ -275,11 +282,13 @@
       '(Para lo que solo tiene BL y no booking, el mismo bloque empezando por «BL: NÚMERO» en vez de «Booking:».)',
       '',
       'CONTENEDORES (del portal del Mariel): un bloque por contenedor con las fechas que consten.',
-      'Descarga = llegada a patio; Salida = extracción; Entrada = devolución del vacío.',
+      'Descarga = llegada a patio; Transferencia = liberación; Salida = extracción; Entrada = devolución del vacío.',
+      'Si la transferencia es de todo el BL, puede ir en un bloque con solo «BL:» y «Transferencia:».',
       pleca,
       'Contenedor: ABCU1234567',
       'BL: NÚMERO',
       'Descarga: dd/mm/aaaa hh:mm',
+      'Transferencia: dd/mm/aaaa hh:mm',
       'Salida: dd/mm/aaaa hh:mm',
       'Entrada: dd/mm/aaaa hh:mm',
       pleca,
