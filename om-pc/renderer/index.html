@@ -19,6 +19,7 @@
     <button class="nav" data-vista="calendario"><span class="ico">🚢</span>Calendario de buques</button>
     <button class="nav" data-vista="contenedores"><span class="ico">🚛</span>Contenedores</button>
     <button class="nav" data-vista="cuentas"><span class="ico">💵</span>Cuentas por pagar</button>
+    <button class="nav" data-vista="metas"><span class="ico">🎯</span>Metas de eficiencia</button>
     <button class="nav" data-vista="ajustes"><span class="ico">⚙️</span>Ajustes</button>
   </nav>
   <div class="modo" id="modo"></div>
@@ -255,6 +256,31 @@
     </div>
   </section>
 
+  <!-- METAS -->
+  <section class="vista" id="vista-metas">
+    <header class="cab"><h1>Metas de eficiencia</h1><p>Tres metas por contenedor, en días hábiles (sábado y domingo no cuentan), calculadas con las fechas de Contenedores y el arribo del Calendario.</p><button class="sec peq" data-pdf="metas">📄 PDF</button></header>
+    <div class="panel"><h2 class="cu-h2">Las tres metas</h2><p class="tenue" id="mt-ref"></p><div class="mt-metas" id="mt-metas"></div></div>
+    <div class="panel"><h2 class="cu-h2">Viajes en curso</h2><div id="mt-curso" class="mt-lista"></div></div>
+    <div class="panel"><h2 class="cu-h2">Próximos (sin medición aún)</h2><div id="mt-proximos"></div></div>
+    <div class="panel"><h2 class="cu-h2">Viajes completados</h2><div id="mt-completos"></div></div>
+    <div class="panel">
+      <h2 class="cu-h2">Registrar observación</h2>
+      <p class="tenue">Cuando una meta entre en ámbar o en rojo, deja la constancia: qué tramo, el motivo, el responsable y si dependía de tu gestión.</p>
+      <div class="pg-form mt-o-form">
+        <label class="campo">Meta en peligro<select id="mt-o-meta"></select></label>
+        <label class="campo">Nivel<select id="mt-o-nivel"><option>En peligro (ámbar)</option><option>Fuera de meta (rojo)</option></select></label>
+        <label class="campo">Viaje<select id="mt-o-viaje"></select></label>
+        <label class="campo">Motivo<select id="mt-o-motivo"></select></label>
+        <label class="campo">Responsable<input type="text" id="mt-o-resp" placeholder="Nombre o entidad"></label>
+        <label class="campo">¿Depende de ti?<select id="mt-o-depende"><option>No — causa externa</option><option>Sí — depende de mi gestión</option></select></label>
+        <label class="campo mt-ancho">Detalle<textarea id="mt-o-detalle" rows="2" placeholder="Qué pasó, desde cuándo, cuántos días hábiles cuesta y qué se hizo…"></textarea></label>
+      </div>
+      <div class="fila"><button class="pri" id="mt-o-añadir">Añadir observación</button><button class="sec" id="mt-o-txt" disabled>Descargar el registro (.txt)</button></div>
+      <p class="aviso" id="mt-o-aviso"></p>
+      <div id="mt-o-lista" class="mt-lista"></div>
+    </div>
+  </section>
+
   <!-- AJUSTES -->
   <section class="vista" id="vista-ajustes">
     <header class="cab"><h1>Ajustes</h1></header>
@@ -337,6 +363,8 @@
 <script src="importar-logica.js"></script>
 <script src="calendario-logica.js"></script>
 <script src="calendario.js"></script>
+<script src="metas-logica.js"></script>
+<script src="metas.js"></script>
 <script src="reportes.js"></script>
 </body>
 </html>

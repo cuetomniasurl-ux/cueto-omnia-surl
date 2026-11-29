@@ -167,7 +167,34 @@
     return { nombre: 'Om-calendario-' + hoyArchivo() + '.pdf', horizontal: true, html: documento('Calendario de buques', 'Salidas y llegadas con carga', [], cuerpo) };
   }
 
-  const GENERADORES = { extractos, historial, contenedores, cuentas, calendario };
+  // ---------- Metas de eficiencia ----------
+  function metas() {
+    if (!window.OmMetas) return null;
+    const { lista, limites, observaciones, COLOR_TXT } = window.OmMetas.reporte();
+    const MM = window.OmMetasLogica;
+    const nom = (v) => (v.buque ? v.buque + (v.viaje ? ' · ' + v.viaje : '') : v.key);
+    const fc = (v) => { const d = MM.dia(v); return d ? d.toLocaleDateString('es-ES') : '—'; };
+    const COL = { verde: '#166534', ambar: '#b45309', rojo: '#b91c1c', gris: '#9ca3af' };
+    const sem = (t, txt) => ({ html: '<span class="etq" style="background:' + COL[t.color] + '">' + esc(txt || COLOR_TXT[t.color]) + '</span>' });
+    let cuerpo = '<h2>Las tres metas</h2>' + tabla(['Meta', 'Objetivo'], MM.METAS.map((m) => [m.nombre, m.texto(limites[m.id])]));
+    const ref = MM.referencia(lista);
+    if (ref) cuerpo += '<p class="tenue">Semáforo de referencia: ' + esc(nom(ref)) + ' (viaje completado más reciente): ' +
+      MM.METAS.map((m) => esc(m.nombre) + ' ' + ref.tramos[m.id].diasMax + ' d').join(' · ') + '.</p>';
+    const fila = (v) => [nom(v), fc(v.llegada), v.conts.length + ' (' + v.extraidos + ' extr.)', ...MM.METAS.map((m) => {
+      const t = v.tramos[m.id];
+      return sem(t, t.estado === 'pendiente' ? 'Sin medir' : t.diasMax + ' d' + (t.quedan != null ? ' · quedan ' + t.quedan : '') + ' · ' + t.enMeta + '/' + t.total);
+    })];
+    const cab = ['Viaje', 'Llegada', 'Contenedores', ...MM.METAS.map((m) => m.nombre)];
+    cuerpo += '<h2>Viajes en curso</h2>' + tabla(cab, lista.filter((v) => !v.completo && v.medido).map(fila));
+    cuerpo += '<h2>Viajes completados</h2>' + tabla(cab, lista.filter((v) => v.completo).map(fila));
+    const prox = lista.filter((v) => !v.completo && !v.medido);
+    if (prox.length) cuerpo += '<h2>Próximos (sin medición)</h2><p>' + esc(prox.map((v) => nom(v) + ' (' + v.conts.length + ' cont.)').join(' · ')) + '</p>';
+    cuerpo += '<h2>Observaciones</h2>' + tabla(['Fecha', 'Meta', 'Viaje', 'Nivel', 'Motivo', 'Responsable', '¿Depende de Beatriz?', 'Detalle'],
+      observaciones.map((o) => [new Date(o.creado).toLocaleDateString('es-ES'), o.meta, o.viaje || '—', o.nivel, o.motivo, o.responsable || '—', o.depende, o.detalle || '—']));
+    return { nombre: 'Om-metas-' + hoyArchivo() + '.pdf', horizontal: true, html: documento('Metas de eficiencia de importaciones', 'En días hábiles (sábado y domingo no cuentan)', [], cuerpo) };
+  }
+
+  const GENERADORES = { extractos, historial, contenedores, cuentas, calendario, metas };
 
   async function generar(seccion) {
     const r = GENERADORES[seccion] && GENERADORES[seccion]();

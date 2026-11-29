@@ -70,6 +70,7 @@
     if (vista === 'cuentas' && window.OmCuentas) window.OmCuentas.pintar();
     if (vista === 'contenedores' && window.OmContenedores) window.OmContenedores.pintar();
     if (vista === 'calendario' && window.OmCalendario) window.OmCalendario.pintar();
+    if (vista === 'metas' && window.OmMetas) window.OmMetas.pintar();
     if (vista === 'chat') $('#chat-texto').focus();
   }
   document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', () => irA(b.dataset.vista)));

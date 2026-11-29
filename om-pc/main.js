@@ -109,6 +109,7 @@ ipcMain.handle('datos:guardar', (_e, parcial) => {
   if (parcial.deudas) d.deudas = parcial.deudas;
   if (parcial.viajes) d.viajes = parcial.viajes;
   if (parcial.bookings) d.bookings = parcial.bookings;
+  if (parcial.metas) d.metas = parcial.metas;
   if ('ultimaActualizacion' in parcial) d.ultimaActualizacion = parcial.ultimaActualizacion;
   if ('ultimaLecturaSeguimiento' in parcial) d.ultimaLecturaSeguimiento = parcial.ultimaLecturaSeguimiento;
   if (parcial.ajustes) {
