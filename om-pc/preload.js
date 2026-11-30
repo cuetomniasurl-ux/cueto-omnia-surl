@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('om', {
   abrirComprobante: (ruta) => ipcRenderer.invoke('pagos:abrirComprobante', ruta),
   elegirSeguimiento: () => ipcRenderer.invoke('seguimiento:elegir'),
   leerSeguimiento: () => ipcRenderer.invoke('seguimiento:leer'),
+  onSeguimientoCambiado: (cb) => ipcRenderer.on('seguimiento:cambiado', () => cb()),
   exportarEstado: () => ipcRenderer.invoke('estado:exportar'),
   infoEstado: () => ipcRenderer.invoke('estado:info'),
   elegirCarpetaClaude: () => ipcRenderer.invoke('estado:elegirCarpeta'),

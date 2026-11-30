@@ -40,6 +40,77 @@ function saldos(deudas, pagos) {
   });
 }
 
+const ARRIBADO = /ARRIB|ATRAC|OPERANDO|DESCARG|EN PUERTO|BERTH|ARRIVED/i;
+const clave = (b, v) => up(b) + ' / ' + up(v).replace(/^V\.?\s*/, '');
+
+// Lo que Claude debería buscar: huecos del seguimiento según los datos de Om.
+function pendientes(d, ahora) {
+  const ya = ahora.getTime();
+  const out = { buques: [], contenedores: [], bookings: [] };
+  const viajes = new Map((d.viajes || []).filter((v) => v && v.key).map((v) => [v.key, v]));
+  const conCarga = new Map();
+  for (const x of d.extractos || []) {
+    const bv = buqueViaje(x);
+    if (!bv.buque) continue;
+    const k = clave(bv.buque, bv.viaje);
+    if (!conCarga.has(k)) conCarga.set(k, { buque: bv.buque, viaje: bv.viaje, bls: [] });
+    conCarga.get(k).bls.push(up(x.datos.bl));
+  }
+  for (const b of d.bookings || []) {
+    if (!b.buque) continue;
+    const k = clave(b.buque, b.viaje);
+    if (!conCarga.has(k)) conCarga.set(k, { buque: up(b.buque), viaje: up(b.viaje), bls: [] });
+    conCarga.get(k).bls.push(b.numero ? 'booking ' + b.numero : 'BL ' + b.bl);
+  }
+  const arribo = new Map();
+  for (const [k, c] of conCarga) {
+    const v = viajes.get(k) || {};
+    if (v.oculto) continue;
+    const arribado = (v.estadoPortal && ARRIBADO.test(v.estadoPortal)) || !!v.fechaArribo;
+    arribo.set(k, arribado);
+    if (arribado) continue;
+    const quien = c.buque + (c.viaje ? ' / ' + c.viaje : '') + ' (' + c.bls.slice(0, 4).join(', ') + (c.bls.length > 4 ? '…' : '') + ')';
+    if (v.etaPortal && new Date(v.etaPortal).getTime() < ya) out.buques.push(quien + ': la ETA del Mariel (' + fecha(v.etaPortal) + ') ya pasó y no consta el arribo.');
+    else if (!v.etaPortal) out.buques.push(quien + ': sin ETA del Mariel' + (v.fechaZarpe ? ' (zarpó el ' + fecha(v.fechaZarpe) + ')' : v.etd ? ' (ETD ' + fecha(v.etd) + ')' : '') + '.');
+  }
+  const porBL = new Map((d.extractos || []).map((x) => [up(x.datos.bl), x]));
+  for (const c of d.contenedores || []) {
+    const p = c.pasos || {};
+    if (p.devolucion) continue;
+    const x = porBL.get(up(c.bl));
+    const bv = x ? buqueViaje(x) : null;
+    const k = bv && bv.buque ? clave(bv.buque, bv.viaje) : '';
+    const quien = c.codigo + ' (BL ' + up(c.bl) + ')';
+    if (!p.patio && k && arribo.get(k)) out.contenedores.push(quien + ': el buque arribó y no consta la descarga.');
+    else if (p.patio && !p.liberacion && !p.extraccion) out.contenedores.push(quien + ': descargado el ' + fecha(p.patio) + ', sin transferencia.');
+    else if (p.liberacion && !p.extraccion) out.contenedores.push(quien + ': transferido el ' + fecha(p.liberacion) + ', sin salida.');
+    else if (p.extraccion) out.contenedores.push(quien + ': salió el ' + fecha(p.extraccion) + ', sin entrada (devolución).');
+  }
+  for (const b of d.bookings || []) {
+    if (!b.buque && !b.bl) out.bookings.push((b.numero || '?') + (b.naviera ? ' (' + b.naviera + ')' : '') + ': sin buque asignado.');
+  }
+  return out;
+}
+
+// Lo que Beatriz cambió a mano en Om después del último parte de Claude (para que Claude no lo pise).
+function cambiosDeBeatriz(d) {
+  const desde = d.ultimaActualizacion && d.ultimaActualizacion.cuando ? d.ultimaActualizacion.cuando : '';
+  const out = [];
+  for (const v of d.viajes || []) {
+    for (const c of v.cambios || []) {
+      if (c.fuente !== 'a mano' || (desde && c.cuando <= desde)) continue;
+      out.push({ cuando: c.cuando, que: (v.buque || v.key) + (v.viaje ? ' / ' + v.viaje : '') + ' — ' + c.campo + ': ' + (c.despues === '' ? 'borrado' : fecha(c.despues) || c.despues) });
+    }
+  }
+  for (const k of d.contenedores || []) {
+    for (const c of k.cambios || []) {
+      if (c.nota || c.paso === 'alta' || (desde && c.cuando <= desde)) continue;
+      out.push({ cuando: c.cuando, que: k.codigo + ' (BL ' + up(k.bl) + ') — ' + c.paso + ': ' + (c.despues ? fecha(c.despues) : 'borrado') });
+    }
+  }
+  return out.sort((a, b) => String(a.cuando).localeCompare(String(b.cuando)));
+}
+
 function generar(d, ahora) {
   const cuando = ahora || new Date();
   const extractos = d.extractos || [];
@@ -49,10 +120,20 @@ function generar(d, ahora) {
   const cuentas = saldos(d.deudas, d.pagos);
   const iso = cuando.toISOString();
 
+  const pend = pendientes(d, cuando);
+  const deBeatriz = cambiosDeBeatriz(d);
+  const u = d.ultimaActualizacion || null;
+  const acuse = u ? { cuando: u.cuando, origen: u.origen || '', cambios: u.cambios || 0, detalle: u.detalle || [], avisos: u.avisos || [], noLeidas: u.noLeidas || [] } : null;
+  const diferencias = (d.conflictos || []).map((c) => ({ que: c.tipo === 'contenedor' ? 'Contenedor ' + c.key + ' (BL ' + c.bl + ')' : c.key, campo: c.nombre, beatriz: c.tuyo, claude: c.claude }));
+
   // ---------- JSON ----------
   const json = {
     formato: 'om-estado-1',
     generado: iso,
+    ultimoParteAplicado: acuse,
+    pendientesParaClaude: pend,
+    cambiosDeBeatrizDesdeElUltimoParte: deBeatriz,
+    diferenciasPorDecidir: diferencias,
     nota: 'Estado de la app Om de Beatriz (lo que ella ha metido o actualizado en Om). Solo lectura para Claude.',
     bls: extractos.map((x) => {
       const bv = buqueViaje(x);
@@ -87,6 +168,32 @@ function generar(d, ahora) {
   // ---------- Texto legible ----------
   const out = [];
   out.push('# Om — estado para Claude', '', 'Generado: ' + fecha(iso.slice(0, 16)) + ' (UTC). Lo que Beatriz ha metido o actualizado en Om. Solo lectura.', '');
+
+  out.push('## Último parte tuyo que Om aplicó', '');
+  if (!acuse) out.push('(Om aún no ha aplicado ningún parte)', '');
+  else {
+    out.push(lineas([['Aplicado', fecha(String(acuse.cuando).slice(0, 16)) + ' (UTC)'], ['Origen', acuse.origen], ['Cambios', acuse.cambios]]));
+    if (acuse.detalle.length) out.push('', ...acuse.detalle.map((x) => '- ' + x));
+    if (acuse.avisos.length) out.push('', 'Lo que no pude usar:', ...acuse.avisos.map((x) => '- ' + x));
+    if (acuse.noLeidas.length) out.push('', 'Líneas que no entendí (revisa la etiqueta):', ...acuse.noLeidas.map((x) => '- ' + x));
+    out.push('');
+  }
+
+  out.push('## Pendientes para Claude (qué buscar en el portal y la naviera)', '');
+  const totalPend = pend.buques.length + pend.contenedores.length + pend.bookings.length;
+  if (!totalPend) out.push('(nada pendiente)', '');
+  if (pend.buques.length) out.push('Buques:', ...pend.buques.map((x) => '- ' + x), '');
+  if (pend.contenedores.length) out.push('Contenedores:', ...pend.contenedores.map((x) => '- ' + x), '');
+  if (pend.bookings.length) out.push('Bookings:', ...pend.bookings.map((x) => '- ' + x), '');
+
+  out.push('## Cambios de Beatriz en Om desde tu último parte (no los pises)', '');
+  if (!deBeatriz.length) out.push('(ninguno)', '');
+  else out.push(...deBeatriz.map((c) => '- ' + fecha(String(c.cuando).slice(0, 16)) + ' · ' + c.que), '');
+
+  if (diferencias.length) {
+    out.push('## Diferencias por decidir (Beatriz puso un dato a mano y tu parte trae otro)', '');
+    out.push(...diferencias.map((c) => '- ' + c.que + ' — ' + c.campo + ': Beatriz ' + (fecha(c.beatriz) || c.beatriz) + ' · tu parte ' + (fecha(c.claude) || c.claude)), '');
+  }
 
   out.push('## Contenedores (pasos en puerto)', '');
   const porBL = new Map();
@@ -129,18 +236,18 @@ function generar(d, ahora) {
   if (json.bls.length) out.push(PLECA, '');
 
   out.push('## Cuentas por pagar (pendientes)', '');
-  const pend = json.cuentas.filter((c) => c.saldo > 0.005);
-  if (!pend.length) out.push('(nada pendiente)', '');
-  for (const c of pend) {
+  const porPagar = json.cuentas.filter((c) => c.saldo > 0.005);
+  if (!porPagar.length) out.push('(nada pendiente)', '');
+  for (const c of porPagar) {
     out.push(PLECA, lineas([['Concepto', c.concepto], ['Cliente', c.cliente], ['Acreedor', c.acreedor], ['Factura', c.factura], ['Fecha', fecha(c.fecha)],
       ['Importe', dinero(c.importe, c.moneda)], ['Pagado', dinero(c.pagado, c.moneda)], ['Saldo', dinero(c.saldo, c.moneda)]]));
   }
-  if (pend.length) out.push(PLECA, '');
+  if (porPagar.length) out.push(PLECA, '');
   const tot = {};
-  for (const c of pend) tot[c.moneda] = r2((tot[c.moneda] || 0) + c.saldo);
-  if (pend.length) out.push('Total pendiente: ' + Object.entries(tot).map(([m, v]) => dinero(v, m)).join(' · '), '');
+  for (const c of porPagar) tot[c.moneda] = r2((tot[c.moneda] || 0) + c.saldo);
+  if (porPagar.length) out.push('Total pendiente: ' + Object.entries(tot).map(([m, v]) => dinero(v, m)).join(' · '), '');
 
   return { md: out.join('\n'), json };
 }
 
-module.exports = { generar, saldos };
+module.exports = { generar, saldos, pendientes, cambiosDeBeatriz };

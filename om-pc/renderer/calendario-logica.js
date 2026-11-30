@@ -113,9 +113,18 @@
 
   // Aplica lo encontrado en una actualización. Solo cambia lo que trae dato (null = no encontrado: no se toca).
   // El estado de arribo solo puede venir del portal.
-  function aplicar(guardados, encontrados, cuando) {
+  // Con { respetarManual: true } (el parte de Claude), un dato que Beatriz puso a mano no se pisa:
+  // se devuelve como conflicto para que ella elija. Lo que ya rechazó (mismo valor de Claude) no vuelve a preguntarse.
+  const esManual = (v, campo) => {
+    const ult = [...(v.cambios || [])].reverse().find((c) => c.campo === campo);
+    return !!(ult && ult.fuente === 'a mano');
+  };
+  function aplicar(guardados, encontrados, cuando, opciones) {
+    const respetar = !!(opciones && opciones.respetarManual);
+    const rechazados = (opciones && opciones.rechazados) || [];
     const lista = (guardados || []).map((g) => ({ ...g, cambios: [...(g.cambios || [])] }));
     const resumen = [];
+    const conflictos = [];
     for (const e of encontrados || []) {
       if (!e || !e.key) continue;
       let v = lista.find((g) => g.key === e.key);
@@ -126,14 +135,21 @@
         if (campo === 'estadoPortal' && e.origenEstado && e.origenEstado !== 'portal') continue;
         if (typeof nuevo === 'string') nuevo = nuevo.trim();
         if (v[campo] === nuevo) continue;
-        v.cambios.push({ cuando, campo, antes: v[campo] == null ? '' : v[campo], despues: nuevo, fuente: DEL_PORTAL.has(campo) ? 'portal del Mariel' : (e.fuentes || []).join(', ') || 'naviera' });
+        if (respetar && v[campo] != null && v[campo] !== '' && esManual(v, campo)) {
+          if (!rechazados.some((r) => r.tipo === 'viaje' && r.key === v.key && r.campo === campo && r.claude === nuevo)) {
+            conflictos.push({ tipo: 'viaje', key: v.key, campo, nombre, tuyo: v[campo], claude: nuevo });
+          }
+          continue;
+        }
+        const aMano = (e.fuentes || []).includes('a mano');
+        v.cambios.push({ cuando, campo, antes: v[campo] == null ? '' : v[campo], despues: nuevo, fuente: aMano ? 'a mano' : DEL_PORTAL.has(campo) ? 'portal del Mariel' : (e.fuentes || []).join(', ') || 'naviera' });
         resumen.push({ key: v.key, nombre, antes: v[campo], despues: nuevo });
         v[campo] = nuevo;
       }
       if (e.nota) v.notaActualizacion = e.nota;
       v.actualizado = cuando;
     }
-    return { viajes: lista, resumen };
+    return { viajes: lista, resumen, conflictos };
   }
 
   // Normaliza fechas que devuelva la búsqueda: "2026-11-27 16:00" / "27/11/2026 16:00" → "2026-11-27T16:00".
@@ -164,6 +180,7 @@
   ];
 
   function parsearParte(texto) {
+    const noLeidas = [];
     const bloques = [];
     let actual = null;
     const cerrar = () => { if (actual && Object.keys(actual).length) bloques.push(actual); actual = null; };
@@ -173,7 +190,7 @@
       const m = l.match(/^[*•\-\s]*([^:]{2,40}?)\s*:\s*(.*)$/);
       if (!m) continue;
       const campo = (ETIQUETAS_PARTE.find(([, re]) => re.test(m[1].replace(/\*/g, '').trim())) || [])[0];
-      if (!campo) continue;
+      if (!campo) { if (m[2].trim() && !/^https?$/i.test(m[1].trim())) noLeidas.push(l); continue; }
       // Un "Buque:" o "Booking:" nuevo en un bloque que ya tiene uno empieza otro bloque.
       if ((campo === 'buque' || campo === 'booking') && actual && (actual.buque || actual.booking) && !(campo === 'buque' && actual.booking && !actual.buque)) cerrar();
       // Un "Contenedor:" empieza siempre su propio bloque (y un buque/booking tras un contenedor, otro).
@@ -224,7 +241,7 @@
         viajes.push({ key: claveViaje(b.buque, b.viaje), buque: norm(b.buque), viaje: norm(b.viaje), ...portal, ...comun });
       }
     }
-    return { viajes, bookings, contenedores, bloques: bloques.length };
+    return { viajes, bookings, contenedores, bloques: bloques.length, noLeidas: noLeidas.slice(0, 30) };
   }
 
   // Saca el parte de un archivo del seguimiento: primero el bloque <pre id="parte-om"> (o <script

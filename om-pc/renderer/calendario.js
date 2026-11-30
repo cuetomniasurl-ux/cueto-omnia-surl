@@ -268,12 +268,13 @@
   }
 
   // «Actualizar»: lee el archivo del seguimiento que mantiene Claude y aplica su parte.
-  async function actualizarDesdeArchivo() {
+  async function actualizarDesdeArchivo(auto) {
     const r = await window.om.leerSeguimiento();
-    if (r.error) { $('#cal-estado').textContent = r.error; return; }
+    if (r.error) { if (!auto) $('#cal-estado').textContent = r.error; return; }
     const ultima = datos().ultimaLecturaSeguimiento || {};
     const cuando = new Date(r.modificado).toLocaleString('es-ES');
     if (ultima.modificado === r.modificado) {
+      if (auto) return;
       $('#cal-estado').textContent = 'Sin novedades: el seguimiento no ha cambiado desde la última vez (modificado ' + cuando + ').';
       return;
     }
@@ -371,7 +372,8 @@
     const deBookings = p.bookings.filter((e) => !e.soloBL && entradaDe(e) && (e.buque || entradaDe(e).buque))
       .map((e) => { const b = entradaDe(e); const buque = e.buque || b.buque; const viaje = e.buque ? e.viaje : b.viaje;
         return { key: K.claveViaje(buque, viaje), etd: e.etd, zarpeConfirmado: e.zarpeConfirmado, fechaZarpe: e.fechaZarpe, etaNaviera: e.etaNaviera, fuentes: e.fuentes, ...(e.portal || {}) }; });
-    const ap = K.aplicar(guardados(), [...viajesOk, ...deBookings], cuando);
+    const rechazados = datos().decisiones || [];
+    const ap = K.aplicar(guardados(), [...viajesOk, ...deBookings], cuando, { respetarManual: true, rechazados });
     const lista = todos();
     for (const g of ap.viajes) {
       const v = lista.find((x) => x.key === g.key) || viajesOk.find((x) => x.key === g.key);
@@ -379,12 +381,21 @@
     }
     datos().viajes = ap.viajes;
     // Contenedores: Descarga → patio, Salida → extracción, Entrada → devolución.
-    const ct = window.OmContLogica.aplicarParte(datos().contenedores, p.contenedores, cuando);
+    const ct = window.OmContLogica.aplicarParte(datos().contenedores, p.contenedores, cuando, { rechazados });
     datos().contenedores = ct.contenedores;
     avisos.push(...ct.avisos);
     const cambios = [...ap.resumen, ...cambiosBk, ...movidos, ...ct.cambios];
-    datos().ultimaActualizacion = { cuando, cambios: cambios.length, avisos };
-    A.guardar({ viajes: datos().viajes, bookings: bookings(), contenedores: datos().contenedores, ultimaActualizacion: datos().ultimaActualizacion });
+    // Lo que pusiste a mano y el parte trae distinto: no se pisa, queda para que elijas.
+    const nuevos = [...ap.conflictos, ...ct.conflictos].map((c) => ({ ...c, cuando }));
+    const idC = (c) => [c.tipo, c.key, c.bl || '', c.campo].join('|');
+    datos().conflictos = [...(datos().conflictos || []).filter((c) => !nuevos.some((n) => idC(n) === idC(c))), ...nuevos];
+    // Acuse de recibo para Claude (va al archivo de estado): qué entró, qué no y qué no se entendió.
+    const leg = (v) => (v == null || v === '' ? '—' : String(v).replace('T', ' '));
+    datos().ultimaActualizacion = { cuando, origen: origen || '', cambios: cambios.length, avisos, noLeidas: p.noLeidas || [], conflictos: nuevos.length,
+      detalle: cambios.slice(0, 80).map((c) => c.key + ' — ' + c.nombre + ': ' + leg(c.antes) + ' → ' + leg(c.despues)) };
+    A.guardar({ viajes: datos().viajes, bookings: bookings(), contenedores: datos().contenedores, ultimaActualizacion: datos().ultimaActualizacion, conflictos: datos().conflictos });
+    if ((p.noLeidas || []).length) avisos.push('Líneas del parte que no entendí (' + p.noLeidas.length + '): ' + p.noLeidas.slice(0, 5).join(' | ') + (p.noLeidas.length > 5 ? '…' : ''));
+    if (nuevos.length) avisos.push(nuevos.length + ' dato(s) que pusiste a mano y el parte trae distinto: no los toqué. Elige arriba, en «Diferencias con Claude».');
     if (window.OmContenedores && document.querySelector('#vista-contenedores.activa')) window.OmContenedores.pintar();
     $('#cal-parte-texto').value = '';
     $('#cal-pegar-panel').hidden = true;
@@ -392,7 +403,7 @@
     $('#cal-estado').textContent = '✔ Parte aplicado ' + new Date().toLocaleString('es-ES') + (origen ? ' · ' + origen : '') + ' · ' + p.viajes.length + ' buque(s), ' + p.bookings.length + ' booking(s), ' + p.contenedores.length + ' contenedor(es), ' + cambios.length + ' cambio(s).';
     pintarResultado({ avisos }, cambios);
     pintar();
-    ultimo = { cambios, avisos, buques: p.viajes.length, bookings: p.bookings.length, contenedores: p.contenedores.length };
+    ultimo = { cambios, avisos, buques: p.viajes.length, bookings: p.bookings.length, contenedores: p.contenedores.length, conflictos: nuevos.length };
     return true;
   }
   let ultimo = null;
@@ -441,7 +452,43 @@
     caja.hidden = false;
   }
 
+  // ---------- Diferencias con Claude (lo tuyo a mano frente al parte) ----------
+  function resolver(c, usarClaude) {
+    const idC = (x) => [x.tipo, x.key, x.bl || '', x.campo].join('|');
+    const ahora = new Date().toISOString();
+    if (usarClaude) {
+      if (c.tipo === 'viaje') {
+        const g = guardados().find((x) => x.key === c.key);
+        if (g) { (g.cambios = g.cambios || []).push({ cuando: ahora, campo: c.campo, antes: g[c.campo] == null ? '' : g[c.campo], despues: c.claude, fuente: 'parte de Claude (elegido por Beatriz)' }); g[c.campo] = c.claude; }
+      } else {
+        const x = (datos().contenedores || []).find((y) => y.codigo === c.key && y.bl === c.bl);
+        if (x) { x.cambios.push({ cuando: ahora, paso: c.campo, antes: x.pasos[c.campo] || '', despues: c.claude, nota: 'parte de Claude (elegido por Beatriz)' }); x.pasos[c.campo] = c.claude; x.actualizado = Date.now(); }
+      }
+    } else {
+      datos().decisiones = [...(datos().decisiones || []), { tipo: c.tipo, key: c.key, bl: c.bl || '', campo: c.campo, claude: c.claude, cuando: ahora }].slice(-500);
+    }
+    datos().conflictos = (datos().conflictos || []).filter((x) => idC(x) !== idC(c));
+    A.guardar({ viajes: datos().viajes, contenedores: datos().contenedores, conflictos: datos().conflictos, decisiones: datos().decisiones || [] });
+    pintar();
+  }
+  function pintarConflictos() {
+    const caja = $('#cal-conflictos');
+    const cs = datos().conflictos || [];
+    caja.hidden = !cs.length;
+    if (!cs.length) { caja.replaceChildren(); return; }
+    caja.replaceChildren(
+      el('h2', { class: 'cu-h2', text: 'Diferencias con Claude (' + cs.length + ')' }),
+      el('p', { class: 'tenue', text: 'Esto lo pusiste tú a mano y el parte de Claude trae otra cosa. No lo he tocado: elige cuál vale.' }),
+      ...cs.map((c) => el('div', { class: 'cal-conflicto' }, [
+        el('span', { class: 'flex', text: (c.tipo === 'contenedor' ? 'Contenedor ' + c.key + ' (BL ' + c.bl + ')' : c.key) + ' — ' + c.nombre + ': tú ' + legible(c.tuyo) + ' · Claude ' + legible(c.claude) }),
+        el('button', { class: 'sec peq', text: 'Dejar el mío', onclick: () => resolver(c, false) }),
+        el('button', { class: 'pri peq', text: 'Usar el de Claude', onclick: () => resolver(c, true) }),
+      ])),
+    );
+  }
+
   function pintar() {
+    pintarConflictos();
     const lista = todos();
     pintarMes(lista);
     pintarListas(lista);
@@ -462,7 +509,21 @@
   $('#cal-pegar-cerrar').addEventListener('click', () => { $('#cal-pegar-panel').hidden = true; });
   $('#cal-pedido-cerrar').addEventListener('click', () => { $('#cal-pedido-panel').hidden = true; });
   $('#cal-aplicar').addEventListener('click', () => aplicarParte());
-  $('#cal-actualizar').addEventListener('click', actualizarDesdeArchivo);
+  $('#cal-actualizar').addEventListener('click', () => actualizarDesdeArchivo(false));
+  // Lectura automática: al abrir Om y cada vez que Claude cambia el archivo del seguimiento.
+  let leyendo = false;
+  async function lecturaAuto() {
+    if (leyendo) return;
+    leyendo = true;
+    try {
+      const antes = (datos().ultimaActualizacion || {}).cuando;
+      await actualizarDesdeArchivo(true);
+      const u = datos().ultimaActualizacion || {};
+      if (u.cuando && u.cuando !== antes) A.aviso('Om leyó el parte nuevo de Claude: ' + u.cambios + ' cambio(s)' + (u.conflictos ? ' · ' + u.conflictos + ' diferencia(s) para que elijas en el Calendario' : '') + '.');
+    } finally { leyendo = false; }
+  }
+  if (window.om.onSeguimientoCambiado) window.om.onSeguimientoCambiado(lecturaAuto);
+  setTimeout(lecturaAuto, 2500);
   $('#bk-añadir').addEventListener('click', añadirBooking);
   $('#cal-nuevo-booking').addEventListener('click', () => { $('#bk-panel').open = true; $('#bk-panel').scrollIntoView({ behavior: 'smooth' }); $('#bk-numero').focus(); });
 

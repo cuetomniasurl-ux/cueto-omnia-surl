@@ -109,10 +109,17 @@
   // Se busca el contenedor por código (y BL si viene). Un mismo contenedor puede repetirse en otro embarque:
   // sin BL, vale el que aún no está devuelto (o el más reciente). Si no está en el control y trae BL, se da de alta.
   const DEL_PARTE = ['patio', 'liberacion', 'extraccion', 'devolucion'];
-  function aplicarParte(lista, entradas, cuandoIso) {
+  // Un paso anotado a mano por Beatriz (cambio sin nota) no se pisa: va a conflictos para que ella elija.
+  const pasoManual = (c, k) => {
+    const ult = [...(c.cambios || [])].reverse().find((x) => x.paso === k);
+    return !!(ult && !ult.nota);
+  };
+  function aplicarParte(lista, entradas, cuandoIso, opciones) {
+    const rechazados = (opciones && opciones.rechazados) || [];
     const out = (lista || []).map((c) => ({ ...c, pasos: { ...(c.pasos || {}) }, cambios: [...(c.cambios || [])] }));
     const cambios = [];
     const avisos = [];
+    const conflictos = [];
     for (const e of entradas || []) {
       if (!e || !DEL_PARTE.some((k) => e[k])) continue;
       // Por BL (sin contenedor): se expande a cada contenedor de ese BL que no esté devuelto.
@@ -137,6 +144,13 @@
       for (const k of DEL_PARTE) {
         const v = e[k];
         if (!v || c.pasos[k] === v) continue;
+        if (c.pasos[k] && pasoManual(c, k)) {
+          const nombre = (PASOS.find((p) => p[0] === k) || [k, k])[1];
+          if (!rechazados.some((r) => r.tipo === 'contenedor' && r.key === c.codigo && r.bl === c.bl && r.campo === k && r.claude === v)) {
+            conflictos.push({ tipo: 'contenedor', key: c.codigo, bl: c.bl, campo: k, nombre, tuyo: c.pasos[k], claude: v });
+          }
+          continue;
+        }
         const antes = c.pasos[k] || '';
         c.pasos[k] = v;
         c.actualizado = Date.now();
@@ -144,7 +158,7 @@
         cambios.push({ key: c.codigo, nombre: (PASOS.find((p) => p[0] === k) || [k, k])[1], antes, despues: v });
       }
     }
-    return { contenedores: out, cambios, avisos };
+    return { contenedores: out, cambios, avisos, conflictos };
   }
 
   const api = { PASOS, TRAMOS, ESTADOS, desglosar, duracion, estadoDe, tramos, avisos, aplicarParte };

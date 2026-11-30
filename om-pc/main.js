@@ -112,6 +112,8 @@ ipcMain.handle('datos:guardar', (_e, parcial) => {
   if (parcial.bookings) d.bookings = parcial.bookings;
   if (parcial.metas) d.metas = parcial.metas;
   if (parcial.conciliaciones) d.conciliaciones = parcial.conciliaciones;
+  if (parcial.conflictos) d.conflictos = parcial.conflictos;
+  if (parcial.decisiones) d.decisiones = parcial.decisiones;
   if ('ultimaActualizacion' in parcial) d.ultimaActualizacion = parcial.ultimaActualizacion;
   if ('ultimaLecturaSeguimiento' in parcial) d.ultimaLecturaSeguimiento = parcial.ultimaLecturaSeguimiento;
   if (parcial.ajustes) {
@@ -122,6 +124,21 @@ ipcMain.handle('datos:guardar', (_e, parcial) => {
   programarEstado();
   return true;
 });
+
+// ---------- Vigilar el seguimiento ----------
+// Om mira el archivo del seguimiento cada 5 s; si Claude lo cambia, avisa a la pantalla para que lo aplique solo.
+let vigilado = '';
+function vigilarSeguimiento() {
+  const ruta = (leer().ajustes || {}).archivoSeguimiento || '';
+  if (ruta === vigilado) return;
+  if (vigilado) fs.unwatchFile(vigilado);
+  vigilado = ruta;
+  if (!ruta) return;
+  fs.watchFile(ruta, { interval: 5000 }, (ahora, antes) => {
+    if (!ahora.mtimeMs || ahora.mtimeMs === antes.mtimeMs) return;
+    for (const w of BrowserWindow.getAllWindows()) w.webContents.send('seguimiento:cambiado');
+  });
+}
 
 // ---------- Estado para Claude ----------
 // Cada cambio en Om se vuelca (a los 3 s) a «Om - estado para Claude.md» y «om-estado.json»
@@ -242,6 +259,7 @@ ipcMain.handle('seguimiento:elegir', async (e) => {
   const d = leer();
   d.ajustes.archivoSeguimiento = r.filePaths[0];
   escribir(d);
+  vigilarSeguimiento();
   return r.filePaths[0];
 });
 
@@ -529,7 +547,7 @@ if (!app.requestSingleInstanceLock()) {
     const [w] = BrowserWindow.getAllWindows();
     if (w) { if (w.isMinimized()) w.restore(); w.focus(); }
   });
-  app.whenReady().then(() => { copiasAlArrancar(); crearVentana(); });
+  app.whenReady().then(() => { copiasAlArrancar(); crearVentana(); vigilarSeguimiento(); });
   app.on('window-all-closed', () => app.quit());
   // Al cerrar, lo último que quedara por volcar se escribe ya.
   app.on('before-quit', () => { if (tEstado) { clearTimeout(tEstado); tEstado = null; exportarSeguro(); } });

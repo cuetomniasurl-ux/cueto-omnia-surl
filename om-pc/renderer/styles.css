@@ -540,3 +540,7 @@ textarea.campo-lista { resize: vertical; min-height: 0; font: inherit; line-heig
 .clave-lista dd.clave-conts { white-space: pre-line; font-family: var(--mono); font-size: 12.5px; }
 .campos textarea.campo-lista { padding: 4px 7px; font-size: 13px; width: 100%; box-sizing: border-box; }
 .campos textarea.campo-lista.vacio-campo { background: var(--alerta-bg); border-color: #f1d3a5; }
+
+/* Diferencias con Claude */
+.cal-conflictos { border-left: 4px solid var(--acento, #c8791d); }
+.cal-conflicto { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--borde, #e3e8ef); flex-wrap: wrap; }
