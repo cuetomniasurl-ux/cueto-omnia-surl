@@ -37,14 +37,15 @@
     if (b.buque) return { buque: b.buque, viaje: b.viaje };
     const bl = blDeBooking(b);
     const x = bl && datos().extractos.find((e) => e.datos.bl.toUpperCase() === bl.toUpperCase());
-    return x && x.datos.buque ? { buque: x.datos.buque.toUpperCase(), viaje: (x.datos.viaje || '').toUpperCase(), delBL: true } : { buque: '', viaje: '' };
+    const bv = K.buqueViajeDe(x);
+    return x && bv.buque ? { buque: String(bv.buque).toUpperCase(), viaje: String(bv.viaje || '').toUpperCase(), delBL: true } : { buque: '', viaje: '' };
   }
 
   function todos() {
     const desdeBL = K.viajesDesdeBL(datos().extractos, datos().contenedores);
     // Los bookings que ya tienen su BL guardado van en el calendario por el BL (no dos veces).
     const conBookings = K.añadirBookings(desdeBL, bookings().filter((b) => !tieneSet(b)));
-    return K.combinar(conBookings, guardados()).map((v) => ({ ...v, cls: K.clasificar(v) }));
+    return K.aplicarOcultos(K.combinar(conBookings, guardados())).map((v) => ({ ...v, cls: K.clasificar(v) }));
   }
 
   // ---------- calendario mensual ----------
@@ -100,6 +101,7 @@
       el('div', { class: 'cal-viaje-cab' }, [
         el('b', { text: v.buque + (v.viaje ? ' · ' + v.viaje : '') }), etiquetaTipo(v),
         el('span', { class: 'flex' }),
+        el('button', { class: 'sec peq', text: 'Ya no trae carga', title: 'Quitar este viaje del calendario y de las listas (vuelve solo si aparece carga nueva en él)', onclick: () => ocultarViaje(v) }),
         el('button', { class: 'sec peq', text: est.abierto === v.key ? 'Cerrar' : 'Editar / historial', onclick: () => { est.abierto = est.abierto === v.key ? null : v.key; pintar(); } }),
       ]),
       el('div', { class: 'tenue', text: [
@@ -112,6 +114,29 @@
       v.notaActualizacion ? el('div', { class: 'tenue', text: 'Última búsqueda: ' + v.notaActualizacion }) : null,
       est.abierto === v.key ? editorViaje(v) : null,
     ]);
+  }
+
+  // «Ya no trae carga»: el viaje desaparece del calendario y de las listas; vuelve si aparece carga nueva en él.
+  function ocultarViaje(v) {
+    if (!confirm('¿Quitar ' + v.buque + (v.viaje ? ' · ' + v.viaje : '') + ' del calendario? Ya no trae carga tuya.\n\nSi más adelante entra un BL o booking nuevo en este viaje, vuelve a salir solo.')) return;
+    const lista = guardados();
+    let g = lista.find((x) => x.key === v.key);
+    if (!g) { g = { key: v.key, buque: v.buque, viaje: v.viaje, naviera: v.naviera || '', cambios: [] }; lista.push(g); }
+    const cuando = new Date().toISOString();
+    g.oculto = { cuando, carga: K.idsCarga(v) };
+    (g.cambios = g.cambios || []).push({ cuando, campo: 'oculto', antes: '', despues: 'Ya no trae carga (quitado del calendario)', fuente: 'a mano' });
+    datos().viajes = lista;
+    A.guardar({ viajes: datos().viajes });
+    A.aviso('Quitado del calendario: ' + v.buque + (v.viaje ? ' · ' + v.viaje : ''));
+    pintar();
+  }
+  function mostrarViaje(key) {
+    const g = guardados().find((x) => x.key === key);
+    if (!g) return;
+    delete g.oculto;
+    (g.cambios = g.cambios || []).push({ cuando: new Date().toISOString(), campo: 'oculto', antes: 'quitado', despues: 'Vuelve al calendario', fuente: 'a mano' });
+    A.guardar({ viajes: datos().viajes });
+    pintar();
   }
 
   // Edición a mano de un viaje (queda en el historial con fuente «a mano»).
@@ -166,7 +191,15 @@
       ]);
     }) : [el('p', { class: 'tenue', text: 'Nada en los próximos 30 días.' })]));
     const fuera = lista.filter((v) => v.conCarga && !v.cls.enCalendario);
-    $('#cal-fuera').replaceChildren(...(fuera.length ? fuera.map((v) => tarjetaViaje(v)) : [el('p', { class: 'tenue', text: 'Ninguno.' })]));
+    const ocultos = lista.filter((v) => v.estaOculto);
+    $('#cal-fuera').replaceChildren(...(fuera.length ? fuera.map((v) => tarjetaViaje(v)) : [el('p', { class: 'tenue', text: 'Ninguno.' })]),
+      ...(ocultos.length ? [el('details', { class: 'cal-ocultos' }, [
+        el('summary', { text: 'Viajes quitados porque ya no traen carga (' + ocultos.length + ')' }),
+        ...ocultos.map((v) => el('div', { class: 'fila' }, [
+          el('span', { class: 'flex', text: v.buque + (v.viaje ? ' · ' + v.viaje : '') + ' — quitado el ' + new Date(v.oculto.cuando).toLocaleDateString('es-ES') }),
+          el('button', { class: 'sec peq', text: 'Volver a mostrar', onclick: () => mostrarViaje(v.key) }),
+        ])),
+      ])] : []));
   }
 
   // ---------- bookings en seguimiento ----------
@@ -315,6 +348,23 @@
       }
       if (e.nota) b.nota = e.nota;
     }
+    // Si el seguimiento pone un BL/booking en otro buque o viaje que el del BL (trasbordo, rolada…),
+    // su carga se sigue en el nuevo en todos los módulos; el BL (documento) no se toca.
+    const movidos = [];
+    for (const e of p.bookings) {
+      if (!e.buque || !e.viaje) continue;
+      const x = e.bl ? datos().extractos.find((y) => String(y.datos.bl || '').toUpperCase() === e.bl) : K.extractoDeBooking({ numero: e.numero }, datos().extractos);
+      if (!x || !x.datos.buque) continue;
+      const nueva = K.claveViaje(e.buque, e.viaje);
+      const actual = K.claveViaje(K.buqueViajeDe(x).buque, K.buqueViajeDe(x).viaje);
+      if (nueva === actual) continue;
+      const delBL = K.claveViaje(x.datos.buque, x.datos.viaje);
+      if (nueva === delBL) delete x.seguimiento;
+      else x.seguimiento = { buque: e.buque, viaje: e.viaje, cuando, fuente: 'seguimiento' };
+      movidos.push({ key: 'BL ' + x.datos.bl, nombre: 'Buque / viaje (seguimiento)', antes: actual, despues: nueva });
+    }
+    if (movidos.length) A.guardar({ extractos: datos().extractos });
+
     // Fechas de naviera de los bookings con buque: pasan a su viaje.
     // Y lo del portal del Mariel que venga en el bloque del booking (estado, ETA/arribo, manifiesto) también: allí manda.
     // Si el bloque no repite el buque, vale el que ya tiene el booking en seguimiento.
@@ -332,7 +382,7 @@
     const ct = window.OmContLogica.aplicarParte(datos().contenedores, p.contenedores, cuando);
     datos().contenedores = ct.contenedores;
     avisos.push(...ct.avisos);
-    const cambios = [...ap.resumen, ...cambiosBk, ...ct.cambios];
+    const cambios = [...ap.resumen, ...cambiosBk, ...movidos, ...ct.cambios];
     datos().ultimaActualizacion = { cuando, cambios: cambios.length, avisos };
     A.guardar({ viajes: datos().viajes, bookings: bookings(), contenedores: datos().contenedores, ultimaActualizacion: datos().ultimaActualizacion });
     if (window.OmContenedores && document.querySelector('#vista-contenedores.activa')) window.OmContenedores.pintar();

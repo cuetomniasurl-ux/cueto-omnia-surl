@@ -65,9 +65,10 @@
     for (const c of contenedores || []) {
       const x = porBL.get(norm(c.bl));
       const d = x ? x.datos : {};
-      const key = d.buque ? claveViaje(d.buque, d.viaje) : 'BL ' + norm(c.bl);
+      const bv = x && x.seguimiento && x.seguimiento.buque ? x.seguimiento : d; // el seguimiento manda si cambió el buque
+      const key = bv.buque ? claveViaje(bv.buque, bv.viaje) : 'BL ' + norm(c.bl);
       if (!grupos.has(key)) {
-        grupos.set(key, { key, buque: d.buque ? norm(d.buque) : '', viaje: d.viaje ? norm(d.viaje) : '', naviera: d.naviera || '', bls: [], conts: [] });
+        grupos.set(key, { key, buque: bv.buque ? norm(bv.buque) : '', viaje: bv.viaje ? norm(bv.viaje) : '', naviera: d.naviera || '', bls: [], conts: [] });
       }
       const g = grupos.get(key);
       if (!g.bls.includes(norm(c.bl))) g.bls.push(norm(c.bl));

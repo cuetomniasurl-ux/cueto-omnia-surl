@@ -48,7 +48,8 @@
       const d = x ? x.datos : {};
       const cliente = x ? String(x.cliente || '').trim() : '';
       if (!pasa(cliente)) continue;
-      const key = d.buque ? claveViaje(d.buque, d.viaje) : '';
+      const bv = x && x.seguimiento && x.seguimiento.buque ? x.seguimiento : d; // el seguimiento manda si cambió el buque
+      const key = bv.buque ? claveViaje(bv.buque, bv.viaje) : '';
       const v = key ? cal.get(key) : null;
       const g = c.gestion || {};
       let punto;
@@ -60,7 +61,7 @@
       const id = norm(c.bl) + '|' + punto;
       if (!grupos.has(id)) {
         grupos.set(id, {
-          punto, auto, bl: norm(c.bl), cliente, producto: prod(d.descripcion), buque: d.buque || '', viaje: d.viaje || '', naviera: d.naviera || '',
+          punto, auto, bl: norm(c.bl), cliente, producto: prod(d.descripcion), buque: bv.buque || '', viaje: bv.viaje || '', naviera: d.naviera || '',
           booking: d.booking || '', eta: v ? (v.fechaArribo || v.etaPortal || v.etaNaviera || '') : '', manifiesto: v ? v.manifiesto || '' : '',
           nota: g.nota || '', conts: [],
         });

@@ -16,15 +16,19 @@
   const fecha = (v) => { if (!v) return null; const d = new Date(v); return Number.isNaN(d.getTime()) ? null : d; };
   const ARRIBADO = /ARRIB|ATRAC|OPERANDO|DESCARG|EN PUERTO|BERTH|ARRIVED/i;
 
+  // Buque/viaje en que va la carga de un BL: el del seguimiento si lo cambió (trasbordo, rolada…); si no, el del BL.
+  const buqueViajeDe = (x) => (x && x.seguimiento && x.seguimiento.buque ? x.seguimiento : (x && x.datos) || {});
+
   // Buques/viajes a partir de los BL guardados (con su carga).
   function viajesDesdeBL(extractos, contenedores) {
     const mapa = new Map();
     for (const x of extractos || []) {
       const d = x && x.datos;
-      if (!d || !d.buque) continue;
-      const key = claveViaje(d.buque, d.viaje);
+      const bv = buqueViajeDe(x);
+      if (!d || !bv.buque) continue;
+      const key = claveViaje(bv.buque, bv.viaje);
       if (!mapa.has(key)) {
-        mapa.set(key, { key, buque: norm(d.buque), viaje: norm(d.viaje), naviera: d.naviera || '', puertoCarga: d.puertoCarga || '', puertoDescarga: d.puertoDescarga || '', bls: [] });
+        mapa.set(key, { key, buque: norm(bv.buque), viaje: norm(bv.viaje), naviera: d.naviera || '', puertoCarga: d.puertoCarga || '', puertoDescarga: d.puertoDescarga || '', bls: [] });
       }
       const v = mapa.get(key);
       if (!v.naviera && d.naviera) v.naviera = d.naviera;
@@ -295,7 +299,18 @@
     ].join('\n');
   }
 
-  const api = { mismoBooking, bookingEnBL, extractoDeBooking, parteDeArchivo, parsearParte, pedidoParte, claveViaje, viajesDesdeBL, añadirBookings, combinar, clasificar, aplicar, normalizarFecha, CAMPOS };
+  // Un viaje ocultado a mano («ya no lleva carga») sigue oculto mientras no aparezca carga nueva en él.
+  const idsCarga = (v) => [...(v.bls || []).map((b) => 'BL:' + norm(b.bl)), ...(v.bookings || []).map((b) => (b.numero ? 'BK:' + norm(b.numero) : 'BL:' + norm(b.bl)))];
+  function aplicarOcultos(lista) {
+    return lista.map((v) => {
+      if (!v.oculto) return v;
+      const antes = new Set(v.oculto.carga || []);
+      const nueva = idsCarga(v).filter((k) => !antes.has(k));
+      return nueva.length ? v : { ...v, conCarga: false, estaOculto: true };
+    });
+  }
+
+  const api = { buqueViajeDe, idsCarga, aplicarOcultos, mismoBooking, bookingEnBL, extractoDeBooking, parteDeArchivo, parsearParte, pedidoParte, claveViaje, viajesDesdeBL, añadirBookings, combinar, clasificar, aplicar, normalizarFecha, CAMPOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OmCalLogica = api;
 })(typeof window !== 'undefined' ? window : globalThis);

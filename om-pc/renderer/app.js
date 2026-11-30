@@ -215,8 +215,11 @@
   function seguimientoDe(d) {
     const K = window.OmCalLogica;
     if (!K) return null;
-    const key = K.claveViaje(d.buque, d.viaje);
-    const v = d.buque ? (estado.datos.viajes || []).find((x) => x.key === key) : null;
+    // El buque/viaje que manda es el del seguimiento si cambió (trasbordo, rolada…).
+    const guardado = d.bl ? (estado.datos.extractos || []).find((x) => String(x.datos.bl || '').toUpperCase() === String(d.bl).toUpperCase()) : null;
+    const bv = guardado && guardado.seguimiento && guardado.seguimiento.buque ? guardado.seguimiento : d;
+    const key = K.claveViaje(bv.buque, bv.viaje);
+    const v = bv.buque ? (estado.datos.viajes || []).find((x) => x.key === key) : null;
     const normBk = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     const bk = (estado.datos.bookings || []).find((b) => (d.bl && b.bl && normBk(b.bl) === normBk(d.bl)) ||
       (d.booking && b.numero && K.mismoBooking(b.numero, d.booking)) || (b.numero && d.bl && K.bookingEnBL(b.numero, d.bl)));
