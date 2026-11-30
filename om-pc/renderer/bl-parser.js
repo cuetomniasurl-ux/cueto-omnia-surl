@@ -257,7 +257,8 @@
   }
 
   // Números con espacios metidos por el PDF ("2 9 1 45.76", "7 8.525 ,000") se juntan.
-  const juntarCifras = (s) => String(s).replace(/(\d)\s+(?=[\d.,])/g, '$1').replace(/([.,])\s+(?=\d)/g, '$1');
+  // Une cifras partidas por espacios ("26 808.80" → "26808.80"), sin saltar de línea.
+  const juntarCifras = (s) => String(s).replace(/(\d)[ \t]+(?=[\d.,])/g, '$1').replace(/([.,])[ \t]+(?=\d)/g, '$1');
   const UNIDAD_BULTO = 'PACKAGES|PKGS?|CARTONS|CTNS?|CASES?(?:\s*\(S\))?|CAS|PALLETS|PLTS?|BULTOS|BAGS|SACOS|CAJAS|BOXES|ROLLS|DRUMS|UNITS|PCS';
   const normalUnidad = (u) => { const x = u.toUpperCase().replace(/\s*\(S\)/, ''); return /^CAS(E)?$|^CASES$/.test(x) ? 'CASES' : x; };
   const kg = (v) => v.toFixed(2) + ' KG';
@@ -277,8 +278,18 @@
     }
     const totP = tj.match(/TOTAL(?:\s+GROSS(?:\s+WEIGHT)?)?\s*:\s*(\d[\d.,]*)\s*(KGS?|KILOS)\b/i);
     if (totP) r.pesoBruto = kg(aNumero(totP[1]));
+    else if (nCont > 1) {
+      // Peso bruto por contenedor ("26808.80K", "12,500.000 KGS"), sin contar los netos ni la tara.
+      const brutos = [...tj.matchAll(/(?<![\w.,])(\d[\d,]*\.\d{1,3})\s*(KGS?|K)(?![A-Z])/gi)]
+        .filter((m) => !/(?:NET|NETO|TARE|TARA)\b[^\d\n]{0,12}$/i.test(tj.slice(Math.max(0, m.index - 20), m.index)));
+      if (brutos.length === nCont) r.pesoBrutoPorCont = { valores: brutos.map((m) => aNumero(m[1])), total: kg(brutos.reduce((a, m) => a + aNumero(m[1]), 0)) };
+    }
     const netos = [...tj.matchAll(/N\s?E\s?T\s+W\s?E\s?I\s?G\s?H\s?T\s*:?\s*(\d[\d.,]*)\s*(KGS?|K\b|LBS?|L\b)/gi)];
-    if (netos.length > 1 && netos.length === nCont && netos.every((m) => /^K/i.test(m[2]))) r.pesoNeto = kg(netos.reduce((a, m) => a + aNumero(m[1]), 0));
+    if (netos.length > 1 && netos.length === nCont) {
+      const total = netos.reduce((a, m) => a + aNumero(m[1]), 0);
+      if (netos.every((m) => /^K/i.test(m[2]))) r.pesoNeto = kg(total);
+      else if (netos.every((m) => /^L/i.test(m[2]))) r.pesoNeto = total + ' LBS (' + new Intl.NumberFormat('es-ES', { useGrouping: 'always', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(total * 0.45359237) + ' KG)';
+    }
     return r;
   }
 
@@ -501,6 +512,10 @@
     // Varios contenedores: totales.
     const nCont = (r.contenedores.match(/[A-Z]{4}\d{7}/g) || []).length;
     const tot = totales(t, nCont);
+    // El bruto por contenedor solo sustituye si lo leído era el de un solo contenedor.
+    const pc = tot.pesoBrutoPorCont;
+    delete tot.pesoBrutoPorCont;
+    if (pc && (!r.pesoBruto || pc.valores.some((v) => Math.abs(v - aNumero(r.pesoBruto)) < 0.01))) r.pesoBruto = pc.total;
     for (const [k, v] of Object.entries(tot)) if (v) r[k] = v;
     if (r.bultos) r.bultos = r.bultos.replace(/\s+(CASE|CAS)$/i, ' CASES').replace(/\s*\(S\)$/i, '');
 

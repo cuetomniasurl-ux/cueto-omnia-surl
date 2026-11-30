@@ -268,3 +268,24 @@ console.log('OK: set maquetado (factura, PL y oferta)');
   assert.ok(!set.bls[0].notas.some(([k]) => k === 'mal'), JSON.stringify(set.bls[0].notas));
   console.log('OK: pesos partidos con espacios');
 }
+
+// Varios contenedores (estilo Seaboard: pesos con L/K pegada, neto en LBS): se suman cantidades y pesos.
+{
+  const t = [
+    'BILL OF LADING', 'B/L NO. TEST0000001A',
+    ' MARKS AND NO./ CONTAINER(S) NO.        DESCRIPTION OF PACKAGES AND GOODS            GROSS WEIGHT',
+    ' ABCU 123456 5                 1     40\' REEFER CONTAINER S.L.W.C.',
+    '                                     100 CASES                                        2200.00L',
+    '                                     PRODUCTO PRUEBA          1   NET      WEIGHT 2000L     1000.00K',
+    ' DEFU 654321 0                 1     40\' REEFER CONTAINER S.L.W.C.',
+    '',
+    '                                     150 CASES                                        3300.00L',
+    '                                     PRODUCTO PRUEBA          1   NET      WEIGHT 3000L     1500.00K',
+    '  TOTAL NO. OF PKGS.            2',
+  ].join('\n');
+  const d = BL.analizar(t);
+  assert.strictEqual(d.bultos, '250 CASES');
+  assert.strictEqual(d.pesoBruto, '2500.00 KG');
+  assert.ok(/^5000 LBS/.test(d.pesoNeto), d.pesoNeto);
+  console.log('OK: varios contenedores suman cantidades y pesos');
+}
