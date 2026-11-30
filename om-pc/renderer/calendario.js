@@ -342,7 +342,42 @@
     $('#cal-estado').textContent = '✔ Parte aplicado ' + new Date().toLocaleString('es-ES') + (origen ? ' · ' + origen : '') + ' · ' + p.viajes.length + ' buque(s), ' + p.bookings.length + ' booking(s), ' + p.contenedores.length + ' contenedor(es), ' + cambios.length + ' cambio(s).';
     pintarResultado({ avisos }, cambios);
     pintar();
+    ultimo = { cambios, avisos, buques: p.viajes.length, bookings: p.bookings.length, contenedores: p.contenedores.length };
     return true;
+  }
+  let ultimo = null;
+
+  // ---------- desde el chat de Om ----------
+  // Lo que Beatriz pegue en el chat (el parte por plecas, el bloque del artefacto o el JSON del seguimiento)
+  // se aplica igual que con «Actualizar»: buques, bookings y contenedores, cada cosa donde corresponde.
+  // Devuelve null si el texto no es un parte (para que el chat siga con lo demás: BL, WhatsApp…).
+  const conDatos = (p) => p.contenedores.length ||
+    p.viajes.some((v) => v.estadoPortal || v.etaPortal || v.fechaArribo || v.manifiesto || v.etd || v.fechaZarpe || v.etaNaviera) ||
+    p.bookings.some((b) => b.estado || b.etd || b.fechaZarpe || b.etaNaviera || (b.portal && (b.portal.estadoPortal || b.portal.etaPortal || b.portal.fechaArribo)));
+  function desdeChat(textoPegado) {
+    let texto = String(textoPegado || '');
+    if (/id=["']parte-om["']/i.test(texto)) texto = K.parteDeArchivo(texto).texto;
+    let altas = '';
+    let avisosAltas = [];
+    const pj = window.OmImportar && window.OmImportar.paqueteDeTexto(texto);
+    if (pj) {
+      if (/AAAA-MM-DD/.test(String(pj.generado || ''))) return { ok: false, texto: 'Eso es la plantilla del paquete, no trae datos reales.' };
+      const d = datos();
+      const plan = window.OmImportar.planificar({
+        extractos: d.extractos, bookings: d.bookings, deudas: d.deudas, pagos: d.pagos, contenedores: d.contenedores, clientes: d.ajustes.clientes || [],
+      }, pj);
+      Object.assign(d, { extractos: plan.datos.extractos, bookings: plan.datos.bookings, deudas: plan.datos.deudas, pagos: plan.datos.pagos, contenedores: plan.datos.contenedores });
+      d.ajustes.clientes = plan.datos.clientes;
+      A.guardar({ extractos: d.extractos, bookings: d.bookings, deudas: d.deudas, pagos: d.pagos, contenedores: d.contenedores, ajustes: { clientes: d.ajustes.clientes } });
+      const rs = plan.resumen;
+      if (rs.bls.nuevos + rs.bls.completados + rs.bookings.nuevos + rs.bookings.completados + rs.contenedores.nuevos + rs.contenedores.completados) altas = 'BL ' + rs.bls.nuevos + ' nuevos / ' + rs.bls.completados + ' completados · bookings ' + rs.bookings.nuevos + ' nuevos / ' + rs.bookings.completados + ' completados · contenedores ' + rs.contenedores.nuevos + ' nuevos / ' + rs.contenedores.completados + ' completados';
+      avisosAltas = rs.avisos || [];
+      texto = window.OmImportar.jsonAParte(pj);
+      if (!texto.trim()) { pintar(); return { ok: true, altas, cambios: [], avisos: avisosAltas }; }
+    } else if (!conDatos(K.parsearParte(texto))) return null;
+    ultimo = null;
+    if (!aplicarParte(texto, 'Chat de Om') || !ultimo) return { ok: false, texto: $('#cal-estado').textContent || 'No pude aplicar ese parte.' };
+    return { ok: true, altas, ...ultimo, avisos: [...avisosAltas, ...ultimo.avisos] };
   }
 
   const legible = (v) => (v == null || v === '' ? '—' : v === true ? 'Sí' : v === false ? 'No' : /^\d{4}-\d{2}-\d{2}T/.test(String(v)) ? fh(v) : String(v));
@@ -389,5 +424,5 @@
     };
   }
 
-  window.OmCalendario = { pintar, reporte };
+  window.OmCalendario = { pintar, reporte, desdeChat, legible };
 })();

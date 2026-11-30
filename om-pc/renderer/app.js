@@ -83,7 +83,7 @@
       el('b', { text: '● Om local' }),
       document.createTextNode('Todo en este PC, sin APIs de pago. El seguimiento de buques llega con el parte de Claude.'),
     );
-    $('#chat-sub').textContent = 'Adjunta el set con 📎 (o arrástralo), pega un BL, o escribe "ayuda".';
+    $('#chat-sub').textContent = 'Adjunta el set con 📎 (o arrástralo), pega un BL o el parte de Claude, o escribe "ayuda".';
   }
 
   // ---------- extractos ----------
@@ -759,12 +759,32 @@
     '• También puedes pegar el texto del BL o del set.',
     '• "whatsapp a Pedro: el contenedor llega el lunes" → mensaje listo con el saludo correcto.',
     '',
-    'Seguimiento de buques: en el Calendario, «Pedir parte a Claude» y luego «Pegar parte».',
+    '• Pega aquí el parte de Claude (o el JSON del seguimiento) → actualizo buques, bookings y contenedores (descarga, transferencia, salida, entrada) donde corresponda.',
+    '',
+    'Seguimiento de buques: también en el Calendario, con «⟳ Actualizar» o «Pegar parte».',
     'Portales, correo o enviar WhatsApp no los hago yo: eso es dClaude.',
   ].join('\n');
 
   function respuestaLocal(texto) {
     const t = texto.trim();
+
+    // Parte de Claude (buques, bookings, contenedores) o JSON del seguimiento: se aplica donde corresponde.
+    const parte = window.OmCalendario && window.OmCalendario.desdeChat(t);
+    if (parte) {
+      if (!parte.ok) return { texto: parte.texto };
+      const L = window.OmCalendario.legible;
+      const lineas = (parte.cambios || []).map((c) => '• ' + c.key + ' — ' + c.nombre + ': ' + L(c.antes) + ' → ' + L(c.despues));
+      const cuenta = parte.buques != null ? parte.buques + ' buque(s), ' + parte.bookings + ' booking(s), ' + parte.contenedores + ' contenedor(es)' : '';
+      return {
+        texto: '✔ Actualizado' + (cuenta ? ': ' + cuenta : '') + '.' + (parte.altas ? '\n' + parte.altas + '.' : '') +
+          '\n\n' + (lineas.length ? lineas.join('\n') : 'Sin cambios: todo estaba ya así.') +
+          ((parte.avisos || []).length ? '\n\nAvisos:\n' + parte.avisos.map((a) => '⚠ ' + a).join('\n') : ''),
+        extras: [
+          el('button', { class: 'sec', text: 'Ver Calendario', onclick: () => irA('calendario') }),
+          el('button', { class: 'sec', text: 'Ver Contenedores', onclick: () => irA('contenedores') }),
+        ],
+      };
+    }
 
     if (window.OmBL.pareceBL(t)) {
       const lista = analizarTexto(t);
