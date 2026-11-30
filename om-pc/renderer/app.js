@@ -126,11 +126,20 @@
       const previa = el('pre', { class: 'vista-previa' });
       const refrescar = () => { previa.textContent = window.OmBL.formatear(a.datos, opcionesFormato()); };
       const campos = el('div', { class: 'campos' });
+      // Contenedores y precintos: uno debajo del otro (en los datos se guardan separados por coma).
+      const enLista = (k) => k === 'contenedores' || k === 'precintos';
+      const aLineas = (v) => String(v || '').split(/\s*,\s*/).filter(Boolean).join('\n');
+      const deLineas = (v) => String(v || '').split(/\n+/).map((x) => x.trim()).filter(Boolean).join(', ');
       window.OmBL.CAMPOS.forEach(([k, etiqueta]) => {
         const id = 'c' + i + '-' + k;
-        const inp = el('input', { type: 'text', id, value: a.datos[k] || '', class: a.datos[k] ? '' : 'vacio-campo' });
+        const lista = enLista(k);
+        const inp = lista
+          ? el('textarea', { id, class: 'campo-lista' + (a.datos[k] ? '' : ' vacio-campo'), rows: String(Math.max(1, aLineas(a.datos[k]).split('\n').length)) })
+          : el('input', { type: 'text', id, value: a.datos[k] || '', class: a.datos[k] ? '' : 'vacio-campo' });
+        if (lista) inp.value = aLineas(a.datos[k]);
         inp.addEventListener('input', () => {
-          a.datos[k] = inp.value;
+          a.datos[k] = lista ? deLineas(inp.value) : inp.value;
+          if (lista) inp.rows = Math.max(1, inp.value.split('\n').length);
           inp.classList.toggle('vacio-campo', !inp.value.trim());
           refrescar();
           if (k === 'bl') cab.querySelector('b').textContent = 'BL ' + (inp.value || 'sin número');
@@ -233,7 +242,8 @@
     dd.pct = el('dd');
     filas.append(...fila('salida', 'Salida'), ...fila('llegada', 'Llegada'), ...fila('manifiesto', 'Manifiesto'), ...fila('booking', 'Booking'),
       el('dt', {}, [el('label', { for: idCif, text: 'CIF' })]), el('dd', { class: 'clave-cif' }, [inp, mon]), ptc, dd.pct,
-      ...fila('cantidad', 'Cantidad'), ...fila('neto', 'Peso neto'), ...fila('bruto', 'Peso bruto'));
+      ...fila('conts', 'Contenedores'), ...fila('cantidad', 'Cantidad'), ...fila('neto', 'Peso neto'), ...fila('bruto', 'Peso bruto'));
+    dd.conts.classList.add('clave-conts');
     const poner = (k, val, falta) => { dd[k].textContent = val || falta || '—'; dd[k].classList.toggle('falta', !val); };
     const refrescar = () => {
       const d = a.datos;
@@ -247,6 +257,8 @@
       poner('booking', d.booking || (s && s.booking), 'Sin booking');
       ptc.textContent = pct + '% del CIF';
       poner('pct', c == null ? '' : dinero(c, a.cif.moneda), 'Sin CIF');
+      const cs = String(d.contenedores || '').split(/\s*,\s*/).filter(Boolean);
+      poner('conts', cs.length ? cs.length + ':\n' + cs.join('\n') : '', 'Sin contenedores');
       poner('cantidad', d.bultos);
       poner('neto', d.pesoNeto);
       poner('bruto', d.pesoBruto);

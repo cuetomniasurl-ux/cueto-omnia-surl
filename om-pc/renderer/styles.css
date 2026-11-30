@@ -534,3 +534,9 @@ input[type=number], input[type=date], input[type=datetime-local] { padding: 8px 
 .clave-cif { display: flex; gap: 6px; }
 .clave-cif input { width: 130px; padding: 4px 7px; font-size: 13px; }
 .clave-cif select { width: 74px; padding: 4px 6px; font-size: 13px; }
+
+/* Contenedores y precintos, uno por línea */
+textarea.campo-lista { resize: vertical; min-height: 0; font: inherit; line-height: 1.5; padding: 4px 8px; }
+.clave-lista dd.clave-conts { white-space: pre-line; font-family: var(--mono); font-size: 12.5px; }
+.campos textarea.campo-lista { padding: 4px 7px; font-size: 13px; width: 100%; box-sizing: border-box; }
+.campos textarea.campo-lista.vacio-campo { background: var(--alerta-bg); border-color: #f1d3a5; }

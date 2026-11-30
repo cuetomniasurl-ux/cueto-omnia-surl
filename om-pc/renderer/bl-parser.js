@@ -259,7 +259,7 @@
   // Números con espacios metidos por el PDF ("2 9 1 45.76", "7 8.525 ,000") se juntan.
   // Une cifras partidas por espacios ("26 808.80" → "26808.80"), sin saltar de línea.
   const juntarCifras = (s) => String(s).replace(/(\d)[ \t]+(?=[\d.,])/g, '$1').replace(/([.,])[ \t]+(?=\d)/g, '$1');
-  const UNIDAD_BULTO = 'PACKAGES|PKGS?|CARTONS|CTNS?|CASES?(?:\s*\(S\))?|CAS|PALLETS|PLTS?|BULTOS|BAGS|SACOS|CAJAS|BOXES|ROLLS|DRUMS|UNITS|PCS';
+  const UNIDAD_BULTO = 'PACKAGES|PACKAGE|PKGS?|CARTONS?|CTNS?|CASES?(?:\s*\(S\))?|CAS|CS|PALLETS?|PLTS?|BULTOS|BAGS?|SACKS?|SACOS|CAJAS|BOX(?:ES)?|BXS|BALES?|BUNDLES?|ROLLS?|DRUMS?|UNITS?|PCS|PIECES';
   const normalUnidad = (u) => { const x = u.toUpperCase().replace(/\s*\(S\)/, ''); return /^CAS(E)?$|^CASES$/.test(x) ? 'CASES' : x; };
   const kg = (v) => v.toFixed(2) + ' KG';
 
@@ -271,7 +271,15 @@
     if (totB) r.bultos = aNumero(totB[1]) + ' ' + normalUnidad(totB[2]);
     else {
       const re = new RegExp('(?<![\\w.,])(\\d[\\d,.]*)\\s*(' + UNIDAD_BULTO + ')\\b', 'gi');
-      const todos = [...tj.matchAll(re)];
+      // Una cifra de bultos por línea (si una línea repite la misma cifra, cuenta una vez).
+      const vistas = new Set();
+      const todos = [...tj.matchAll(re)].filter((m) => {
+        const linea = tj.lastIndexOf('\n', m.index);
+        const k = linea + '|' + m[1];
+        if (vistas.has(k)) return false;
+        vistas.add(k);
+        return true;
+      });
       if (todos.length > 1 && todos.length === nCont) {
         r.bultos = todos.reduce((a, m) => a + aNumero(m[1]), 0) + ' ' + normalUnidad(todos[0][2]);
       }
@@ -435,6 +443,12 @@
     let m;
     RE_CONTENEDOR.lastIndex = 0;
     while ((m = RE_CONTENEDOR.exec(t))) conts.push(m[1] + m[2] + m[3]);
+    // Segunda pasada, más flexible ("ABCU 123 4567", "ABCU-123456/7", "ABCU1234567SEAL…", varios espacios):
+    // solo cuenta si el dígito de control cuadra, para no confundir otras referencias con contenedores.
+    for (const x of t.toUpperCase().matchAll(/(?<![A-Z])([A-Z]{3}[UJZ])[ \t]{0,3}[-\/.]?[ \t]{0,3}(\d{3})[ \t]?(\d{3})[ \t]{0,3}[-\/.]?[ \t]{0,3}(\d)(?!\d)/g)) {
+      const c = x[1] + x[2] + x[3] + x[4];
+      if (contenedorValido(c) && !conts.includes(c)) conts.push(c);
+    }
     // Tipos de contenedor: solo de las líneas que llevan un contenedor (no de las tarifas de demora).
     const lineasCont = lineas.filter((l) => new RegExp(RE_CONTENEDOR.source).test(l)).join('\n');
     const tipos = unicos((lineasCont.match(RE_TIPO) || []).map((x) => x.replace(/[\s']/g, '').toUpperCase()));
