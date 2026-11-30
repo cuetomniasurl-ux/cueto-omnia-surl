@@ -111,7 +111,32 @@
     return [fila, filaCambios, reg];
   }
 
+  // Cada BL del control lleva TODOS los contenedores de su extracto: los que falten se añaden
+  // (con la misma llegada del BL que sus hermanos). Devuelve cuántos se añadieron.
+  function completarDesdeExtractos() {
+    let n = 0;
+    const bls = [...new Set(lista().map((c) => c.bl))];
+    for (const bl of bls) {
+      const reg = registroBL(bl);
+      if (!reg) continue;
+      const hermanos = lista().filter((c) => c.bl === bl);
+      const llegada = hermanos.map((c) => c.pasos && c.pasos.bl).filter(Boolean).sort().pop();
+      for (const d of K.desglosar(reg.datos.contenedores)) {
+        if (hermanos.some((c) => c.codigo === d.codigo)) continue;
+        lista().push({
+          id: 'CT-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), bl, codigo: d.codigo, tipo: d.tipo,
+          pasos: llegada ? { bl: llegada } : {}, nota: '', creado: Date.now(), actualizado: Date.now(),
+          cambios: [{ cuando: new Date().toISOString(), paso: 'alta', antes: '', despues: 'Añadido: está en el BL' }],
+        });
+        n++;
+      }
+    }
+    if (n) guardar();
+    return n;
+  }
+
   function pintar() {
+    completarDesdeExtractos();
     const q = $('#ct-buscar').value.trim().toUpperCase();
     const est = $('#ct-estado').value;
     const cli = $('#ct-cliente').value;
