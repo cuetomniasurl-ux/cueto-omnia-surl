@@ -349,6 +349,15 @@
         <button class="sec" id="aj-seg-elegir">Elegir archivo</button>
       </div>
 
+      <h2>Estado para Claude</h2>
+      <p class="tenue">Lo que metes en Om se vuelca solo, a los pocos segundos de cada cambio, a dos archivos en la carpeta de Claude: <code>Om - estado para Claude.md</code> (legible, por plecas) y <code>om-estado.json</code>. Así Claude ve tus actualizaciones hechas sin conexión. Si no eliges carpeta, se usa la del archivo del seguimiento.</p>
+      <div class="fila">
+        <span id="aj-claude-ruta" class="ruta"></span>
+        <button class="sec" id="aj-claude-elegir">Elegir carpeta</button>
+        <button class="sec" id="aj-claude-ahora">Volcar ahora</button>
+      </div>
+      <p class="tenue" id="aj-claude-estado"></p>
+
       <h2>Expedientes</h2>
       <p class="tenue">Cada set se guarda en su propia carpeta: <i>001 - BL … - FAC … - producto - buque viaje</i>, con el número siguiente a los que ya hay. Si llega un set corregido de un BL que ya tiene expediente, se sustituye en su carpeta: los archivos viejos que puso Om van a la Papelera y los que añadiste tú a mano se respetan.</p>
       <div class="fila">

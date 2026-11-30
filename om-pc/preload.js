@@ -19,6 +19,9 @@ contextBridge.exposeInMainWorld('om', {
   abrirComprobante: (ruta) => ipcRenderer.invoke('pagos:abrirComprobante', ruta),
   elegirSeguimiento: () => ipcRenderer.invoke('seguimiento:elegir'),
   leerSeguimiento: () => ipcRenderer.invoke('seguimiento:leer'),
+  exportarEstado: () => ipcRenderer.invoke('estado:exportar'),
+  infoEstado: () => ipcRenderer.invoke('estado:info'),
+  elegirCarpetaClaude: () => ipcRenderer.invoke('estado:elegirCarpeta'),
   guardarPDF: (datos) => ipcRenderer.invoke('pdf:guardar', datos),
   abrirCarpetaDatos: () => ipcRenderer.invoke('carpeta:datos'),
 });

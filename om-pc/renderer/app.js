@@ -992,7 +992,22 @@
     $('#aj-seg-ruta').textContent = a.archivoSeguimiento || 'Sin elegir';
     $('#aj-marca').value = a.nombreMarca || '';
     pintarMarca();
+    pintarEstadoClaude();
   }
+  // Estado para Claude: carpeta y último volcado.
+  async function pintarEstadoClaude() {
+    if (!window.om.infoEstado) return;
+    const r = await window.om.infoEstado();
+    $('#aj-claude-ruta').textContent = r.carpeta || 'Sin elegir (elige carpeta o el archivo del seguimiento)';
+    const u = r.ultimo;
+    $('#aj-claude-estado').textContent = !u ? '' : u.ok ? '✔ Último volcado: ' + new Date(u.cuando).toLocaleString('es-ES') : '⚠ ' + u.error;
+  }
+  $('#aj-claude-elegir').addEventListener('click', async () => { if (await window.om.elegirCarpetaClaude()) pintarEstadoClaude(); });
+  $('#aj-claude-ahora').addEventListener('click', async () => {
+    const r = await window.om.exportarEstado();
+    aviso(r.ok ? 'Estado volcado para Claude' : r.error);
+    pintarEstadoClaude();
+  });
   // Nombre y foto del menú (y de los PDF).
   const FOTO_OM = '../build/icon.png';
   function pintarMarca() {

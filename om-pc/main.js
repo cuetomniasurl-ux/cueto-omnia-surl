@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const expediente = require('./expediente.js');
+const estadoClaude = require('./estado-claude.js');
 const comprimidos = require('./comprimidos.js');
 const os = require('node:os');
 
@@ -118,7 +119,45 @@ ipcMain.handle('datos:guardar', (_e, parcial) => {
     d.ajustes = { ...d.ajustes, ...resto };
   }
   escribir(d);
+  programarEstado();
   return true;
+});
+
+// ---------- Estado para Claude ----------
+// Cada cambio en Om se vuelca (a los 3 s) a «Om - estado para Claude.md» y «om-estado.json»
+// en la carpeta de Claude: la elegida en Ajustes o, si no, la del archivo del seguimiento.
+const carpetaClaude = (aj) => (aj && (aj.carpetaClaude || (aj.archivoSeguimiento ? path.dirname(aj.archivoSeguimiento) : ''))) || '';
+let tEstado = null;
+let ultimoEstado = null;
+function exportarEstado() {
+  const d = leer();
+  const dir = carpetaClaude(d.ajustes);
+  if (!dir) return { ok: false, error: 'Elige primero la carpeta de Claude (o el archivo del seguimiento) en Ajustes.' };
+  if (!fs.existsSync(dir)) return { ok: false, error: 'No encuentro la carpeta ' + dir + '.' };
+  const { md, json } = estadoClaude.generar(d);
+  fs.writeFileSync(path.join(dir, 'Om - estado para Claude.md'), md, 'utf8');
+  fs.writeFileSync(path.join(dir, 'om-estado.json'), JSON.stringify(json, null, 1), 'utf8');
+  return { ok: true, dir, cuando: new Date().toISOString() };
+}
+function exportarSeguro() {
+  try { ultimoEstado = exportarEstado(); } catch (e) { ultimoEstado = { ok: false, error: 'No pude escribir el estado para Claude: ' + e.message }; }
+  return ultimoEstado;
+}
+function programarEstado() {
+  clearTimeout(tEstado);
+  tEstado = setTimeout(exportarSeguro, 3000);
+}
+ipcMain.handle('estado:exportar', () => { clearTimeout(tEstado); return exportarSeguro(); });
+ipcMain.handle('estado:info', () => ({ carpeta: carpetaClaude(leer().ajustes), ultimo: ultimoEstado }));
+ipcMain.handle('estado:elegirCarpeta', async (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const r = await dialog.showOpenDialog(win, { title: 'Carpeta de Claude (donde Om deja su estado)', properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return '';
+  const d = leer();
+  d.ajustes.carpetaClaude = r.filePaths[0];
+  escribir(d);
+  exportarSeguro();
+  return r.filePaths[0];
 });
 
 // Tipos de archivo de los diálogos de guardar/abrir.
@@ -492,6 +531,8 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.whenReady().then(() => { copiasAlArrancar(); crearVentana(); });
   app.on('window-all-closed', () => app.quit());
+  // Al cerrar, lo último que quedara por volcar se escribe ya.
+  app.on('before-quit', () => { if (tEstado) { clearTimeout(tEstado); tEstado = null; exportarSeguro(); } });
   app.on('will-quit', () => {
     for (const t of temporales) { try { fs.rmSync(t, { recursive: true, force: true }); } catch { /* en uso */ } }
   });
