@@ -178,7 +178,10 @@
       const exp = el('div', { class: 'expediente' }, [...campoExp('factura', 'Factura'), ...campoExp('producto', 'Producto'), carpeta]);
       // El nombre de carpeta se actualiza también al corregir BL, buque o viaje.
       campos.addEventListener('input', pintarCarpeta);
-      return el('div', { class: 'bloque' }, [cab, cotejo, exp, el('div', { class: 'bloque-cuerpo' }, [campos, previa])]);
+      // Al lado de los campos: los datos importantes (no el BL repetido en texto; ese se copia con «Copiar»).
+      const clave = datosImportantes(a, i);
+      campos.addEventListener('input', clave.refrescar);
+      return el('div', { class: 'bloque' }, [cab, cotejo, exp, el('div', { class: 'bloque-cuerpo' }, [campos, clave.caja])]);
     }));
   }
 
@@ -193,6 +196,74 @@
     if (v == null || !Number.isFinite(v)) return '—';
     return (moneda || 'USD') + ' ' + new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }).format(v);
   }
+  // ---------- Datos importantes del BL ----------
+  // Salida, llegada y manifiesto (del seguimiento: Calendario), booking, CIF y su %, cantidad y pesos.
+  const fhCorta = (v) => {
+    if (!v) return '';
+    const d = new Date(v);
+    return Number.isNaN(d.getTime()) ? String(v) : d.toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  };
+  function seguimientoDe(d) {
+    const K = window.OmCalLogica;
+    if (!K) return null;
+    const key = K.claveViaje(d.buque, d.viaje);
+    const v = d.buque ? (estado.datos.viajes || []).find((x) => x.key === key) : null;
+    const normBk = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const bk = (estado.datos.bookings || []).find((b) => (d.bl && b.bl && normBk(b.bl) === normBk(d.bl)) ||
+      (d.booking && b.numero && K.mismoBooking(b.numero, d.booking)) || (b.numero && d.bl && K.bookingEnBL(b.numero, d.bl)));
+    if (!v && !bk) return null;
+    const x = { ...(bk || {}), ...(v || {}) };
+    const salida = x.fechaZarpe ? fhCorta(x.fechaZarpe) + ' (zarpó)' : x.etd ? fhCorta(x.etd) + ' (ETD)' : '';
+    const llegada = x.estadoPortal && /ARRIB|ATRAC|OPERANDO|DESCARG|EN PUERTO|BERTH|ARRIVED/i.test(x.estadoPortal)
+      ? fhCorta(x.fechaArribo || x.etaPortal) + ' (arribado)'
+      : x.etaPortal ? fhCorta(x.etaPortal) + ' (ETA Mariel)' : x.etaNaviera ? fhCorta(x.etaNaviera) + ' (ETA naviera)' : '';
+    return { salida, llegada, manifiesto: x.manifiesto || '', booking: bk && bk.numero ? bk.numero : '' };
+  }
+  function datosImportantes(a, i) {
+    const caja = el('div', { class: 'clave' });
+    const filas = el('dl', { class: 'clave-lista' });
+    a.cif = a.cif || { valor: null, moneda: 'USD', aviso: '' };
+    const idCif = 'k-cif' + i;
+    const inp = el('input', { type: 'text', id: idCif, inputmode: 'decimal', value: a.cif.valor != null ? String(a.cif.valor).replace('.', ',') : '', placeholder: 'Valor CIF', class: a.cif.valor != null ? '' : 'vacio-campo' });
+    const mon = el('select', { 'aria-label': 'Moneda del CIF' }, window.OmBL.MONEDAS.map((m) => el('option', { value: m, text: m, selected: m === a.cif.moneda })));
+    // Las filas se crean una vez; al refrescar solo cambia el texto (así el CIF no pierde el cursor).
+    const dd = {};
+    const fila = (k, etq) => { dd[k] = el('dd'); return [el('dt', { text: etq }), dd[k]]; };
+    const ptc = el('dt');
+    dd.pct = el('dd');
+    filas.append(...fila('salida', 'Salida'), ...fila('llegada', 'Llegada'), ...fila('manifiesto', 'Manifiesto'), ...fila('booking', 'Booking'),
+      el('dt', {}, [el('label', { for: idCif, text: 'CIF' })]), el('dd', { class: 'clave-cif' }, [inp, mon]), ptc, dd.pct,
+      ...fila('cantidad', 'Cantidad'), ...fila('neto', 'Peso neto'), ...fila('bruto', 'Peso bruto'));
+    const poner = (k, val, falta) => { dd[k].textContent = val || falta || '—'; dd[k].classList.toggle('falta', !val); };
+    const refrescar = () => {
+      const d = a.datos;
+      const s = seguimientoDe(d);
+      const sinSeg = 'No está en el seguimiento';
+      const pct = porcentaje();
+      const c = window.OmBL.comision(a.cif.valor, pct);
+      poner('salida', s && s.salida, s ? 'Sin fecha' : sinSeg);
+      poner('llegada', s && s.llegada, s ? 'Sin fecha' : sinSeg);
+      poner('manifiesto', s && s.manifiesto, s ? 'Sin manifiesto' : sinSeg);
+      poner('booking', d.booking || (s && s.booking), 'Sin booking');
+      ptc.textContent = pct + '% del CIF';
+      poner('pct', c == null ? '' : dinero(c, a.cif.moneda), 'Sin CIF');
+      poner('cantidad', d.bultos);
+      poner('neto', d.pesoNeto);
+      poner('bruto', d.pesoBruto);
+    };
+    inp.addEventListener('input', () => {
+      const v = window.OmBL.aNumero(inp.value);
+      a.cif.valor = v && v > 0 ? v : null;
+      a.cif.aviso = '';
+      inp.classList.toggle('vacio-campo', a.cif.valor == null);
+      refrescar();
+    });
+    mon.addEventListener('change', () => { a.cif.moneda = mon.value; refrescar(); });
+    refrescar();
+    caja.append(el('div', { class: 'clave-tit', text: 'Datos importantes' }), filas);
+    return { caja, refrescar };
+  }
+
   function filaCif(a, i) {
     a.cif = a.cif || { valor: null, moneda: 'USD', aviso: '' };
     const id = 'cif' + i;
