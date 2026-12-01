@@ -150,7 +150,8 @@ function generar(d, ahora) {
     }),
     contenedores: conts.map((c) => ({
       bl: up(c.bl), contenedor: c.codigo, tipo: c.tipo || '',
-      cliente: String(c.cliente || '').trim() || ((extractos.find((x) => up(x.datos && x.datos.bl) === up(c.bl)) || {}).cliente || ''),
+      clienteCarga: (extractos.find((x) => up(x.datos && x.datos.bl) === up(c.bl)) || {}).cliente || '',
+      clienteEquipo: String(c.cliente || '').trim(),
       llegadaBL: c.pasos && c.pasos.bl || '', descarga: c.pasos && c.pasos.patio || '', transferencia: c.pasos && c.pasos.liberacion || '',
       salida: c.pasos && c.pasos.extraccion || '', entrada: c.pasos && c.pasos.devolucion || '',
       parte: c.gestion && c.gestion.punto ? { punto: c.gestion.punto, nota: c.gestion.nota || '' } : null, nota: c.nota || '',
@@ -208,7 +209,7 @@ function generar(d, ahora) {
     out.push(lineas([['BL', bl], ['Cliente', x && x.cliente], ['Buque', x && x.buque], ['Viaje', x && x.viaje]]));
     for (const c of cs) {
       const xb = json.bls.find((b) => b.bl === bl);
-      out.push(lineas([['Contenedor', c.contenedor], ['Cliente', xb && c.cliente !== xb.cliente ? c.cliente : ''], ['Descarga', fecha(c.descarga)], ['Transferencia', fecha(c.transferencia)], ['Salida', fecha(c.salida)], ['Entrada', fecha(c.entrada)],
+      out.push(lineas([['Contenedor', c.contenedor], ['Cliente del equipo', c.clienteEquipo && (!xb || c.clienteEquipo !== xb.cliente) ? c.clienteEquipo : ''], ['Descarga', fecha(c.descarga)], ['Transferencia', fecha(c.transferencia)], ['Salida', fecha(c.salida)], ['Entrada', fecha(c.entrada)],
         ['Parte de las 4', c.parte ? c.parte.punto + ' · ' + (PUNTOS[c.parte.punto] || '') + (c.parte.nota ? ' — ' + c.parte.nota : '') : ''], ['Nota', c.nota]]));
     }
   }

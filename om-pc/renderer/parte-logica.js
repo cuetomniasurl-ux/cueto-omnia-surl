@@ -46,8 +46,9 @@
       if (p.extraccion || p.devolucion) continue; // ya salió del puerto: fuera del parte
       const x = porBL.get(norm(c.bl));
       const d = x ? x.datos : {};
-      const cliente = String(c.cliente || '').trim() || (x ? String(x.cliente || '').trim() : ''); // el del contenedor manda
-      if (!pasa(cliente)) continue;
+      const cliente = x ? String(x.cliente || '').trim() : ''; // cliente de la carga (BL)
+      const equipo = String(c.cliente || '').trim(); // cliente del equipo (contenedor), si es otro
+      if (!pasa(cliente) && !(equipo && pasa(equipo))) continue;
       const bv = x && x.seguimiento && x.seguimiento.buque ? x.seguimiento : d; // el seguimiento manda si cambió el buque
       const key = bv.buque ? claveViaje(bv.buque, bv.viaje) : '';
       const v = key ? cal.get(key) : null;
@@ -59,10 +60,10 @@
       else if (Number(g.punto) === 10 && !p.patio) { punto = 10; auto = false; } // «en camino» puesto a mano (no llegó a patio)
       else if (p.patio || arribado(v)) punto = v && !v.manifiesto ? 6 : 0; // 0 = en puerto, falta decir qué está pendiente
       else punto = 10;
-      const id = norm(c.bl) + '|' + punto + '|' + cliente;
+      const id = norm(c.bl) + '|' + punto + '|' + equipo;
       if (!grupos.has(id)) {
         grupos.set(id, {
-          punto, auto, bl: norm(c.bl), cliente, producto: prod(d.descripcion), buque: bv.buque || '', viaje: bv.viaje || '', naviera: d.naviera || '',
+          punto, auto, bl: norm(c.bl), cliente, equipo: equipo !== cliente ? equipo : '', producto: prod(d.descripcion), buque: bv.buque || '', viaje: bv.viaje || '', naviera: d.naviera || '',
           booking: d.booking || '', eta: v ? (v.fechaArribo || v.etaPortal || v.etaNaviera || '') : '', manifiesto: v ? v.manifiesto || '' : '',
           nota: g.nota || '', conts: [],
         });
@@ -92,7 +93,7 @@
     return m ? m[3] + '/' + m[2] + (m[4] ? ' ' + m[4] + ':' + m[5] : '') : String(v);
   };
   const lineaGrupo = (f) => [
-    f.producto || 'Carga', 'BL ' + f.bl, f.booking && 'booking ' + f.booking, f.cliente && 'cliente ' + f.cliente,
+    f.producto || 'Carga', 'BL ' + f.bl, f.booking && 'booking ' + f.booking, f.cliente && 'cliente ' + f.cliente, f.equipo && 'equipo ' + f.equipo,
     f.buque && f.buque + (f.viaje ? '/' + f.viaje : ''), f.punto === 10 && f.eta && 'ETA ' + fechaCorta(f.eta),
     f.manifiesto && 'manif. ' + f.manifiesto,
   ].filter(Boolean).join(' · ') + ': ' + f.conts.join(', ') + (f.nota ? ' — ' + f.nota : '');

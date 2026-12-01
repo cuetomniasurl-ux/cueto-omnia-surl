@@ -46,11 +46,12 @@
       const ext = c.pasos && c.pasos.extraccion;
       if (!ext || mesDe(ext) !== mes) continue;
       const x = porBL.get(norm(c.bl));
-      const cliente = String(c.cliente || '').trim() || (x ? String(x.cliente || '').trim() : ''); // el del contenedor manda
-      if (!pasaCliente(clientes, cliente)) continue;
+      const cliente = x ? String(x.cliente || '').trim() : ''; // cliente de la carga
+      const equipo = String(c.cliente || '').trim(); // cliente del equipo, si es otro
+      if (!pasaCliente(clientes, cliente) && !(equipo && pasaCliente(clientes, equipo))) continue;
       const fac = x ? facturasDe(x) : [];
       filas.push({
-        codigo: c.codigo, bl: norm(c.bl), cliente, contrato: x ? x.contrato || '' : '', producto: x ? prod(x.datos.descripcion) : '',
+        codigo: c.codigo, bl: norm(c.bl), cliente, equipo: equipo !== cliente ? equipo : '', contrato: x ? x.contrato || '' : '', producto: x ? prod(x.datos.descripcion) : '',
         factura: fac.map((f) => f.numero).join(' + '), extraccion: ext, cantidad: x ? x.datos.bultos || '' : '',
         cif: x && x.cif && x.cif.valor != null ? x.cif.valor : null, moneda: (x && x.cif && x.cif.moneda) || 'USD',
         excluido: (excluidos || {})[c.codigo] || '',
@@ -76,12 +77,14 @@
       const fechaSet = fechaSetDe(x, contenedores);
       if (mesDe(fechaSet) !== mes) continue;
       const cliente = String(x.cliente || '').trim();
-      if (!pasaCliente(clientes, cliente)) continue;
       const bl = norm(x.datos.bl);
+      // Clientes del equipo de sus contenedores: el BL cuenta también para ellos.
+      const equipos = [...new Set((contenedores || []).filter((c) => norm(c.bl) === bl && String(c.cliente || '').trim() && String(c.cliente).trim() !== cliente).map((c) => String(c.cliente).trim()))];
+      if (!pasaCliente(clientes, cliente) && !equipos.some((e) => pasaCliente(clientes, e))) continue;
       const nConts = new Set([...(String(x.datos.contenedores || '').match(/[A-Z]{4}\d{7}/g) || []),
         ...(contenedores || []).filter((c) => norm(c.bl) === bl).map((c) => c.codigo)]).size;
       const fac = facturasDe(x);
-      const base = { bl, cliente, contrato: x.contrato || '', producto: prod(x.datos.descripcion), fechaSet, conts: nConts };
+      const base = { bl, cliente, equipo: equipos.join(', '), contrato: x.contrato || '', producto: prod(x.datos.descripcion), fechaSet, conts: nConts };
       if (!fac.length) filas.push({ ...base, factura: '', fecha: '', cif: x.cif && x.cif.valor != null ? x.cif.valor : null, moneda: (x.cif && x.cif.moneda) || 'USD' });
       else {
         for (const f of fac) {

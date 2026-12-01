@@ -104,7 +104,7 @@
       motivo.addEventListener('change', () => { m.economia.excluidos[f.codigo] = motivo.value.trim() || 'Excluido'; guardar(); });
       return el('tr', { class: f.excluido ? 'cc-excluido' : '' }, [
         el('td', { class: 'num', text: String(i + 1) }), el('td', {}, [incl]), el('td', { text: f.factura || '—' }), el('td', { text: f.bl }),
-        el('td', { class: 'mono', text: f.codigo }), el('td', { text: f.producto || '—' }), el('td', { text: f.cliente || '—' }),
+        el('td', { class: 'mono', text: f.codigo }), el('td', { text: f.producto || '—' }), el('td', { text: (f.cliente || '—') + (f.equipo ? ' · equipo: ' + f.equipo : '') }),
         el('td', {}, [inputContrato(f.bl, f.contrato)]), el('td', { text: f.cantidad || '—' }), el('td', { text: fc(f.extraccion) }),
         el('td', { class: 'num', text: dinero(f.cif, f.moneda) }), el('td', {}, [motivo]),
       ]);
@@ -134,7 +134,7 @@
       const e = cot.conTexto && c ? ESTADO_COT[c.estado] : null;
       return el('tr', {}, [
         el('td', { class: 'num', text: String(i + 1) }), el('td', { text: f.factura || '— sin factura en el set' }), el('td', { text: f.bl }), el('td', { text: fc(f.fecha || f.fechaSet) }),
-        el('td', { text: f.producto || '—' }), el('td', { text: f.cliente || '—' }), el('td', {}, [inputContrato(f.bl, f.contrato)]), el('td', { class: 'num', text: f.conts == null ? '—' : String(f.conts) }),
+        el('td', { text: f.producto || '—' }), el('td', { text: (f.cliente || '—') + (f.equipo ? ' · equipo: ' + f.equipo : '') }), el('td', {}, [inputContrato(f.bl, f.contrato)]), el('td', { class: 'num', text: f.conts == null ? '—' : String(f.conts) }),
         el('td', { class: 'num', text: dinero(f.cif, f.moneda) }), el('td', { text: fc(f.fechaSet) }),
         el('td', {}, e ? [el('span', { class: 'nota ' + e[0], text: e[1] + (c.estado === 'difiere' ? ' (Liana ' + A.dinero(c.cifLiana, f.moneda) + ')' : '') })] : [el('span', { class: 'tenue', text: cot.conTexto ? '—' : 'pega la de Liana' })]),
       ]);

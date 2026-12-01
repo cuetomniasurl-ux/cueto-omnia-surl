@@ -112,7 +112,7 @@
     return el('div', { class: 'pt-fila' }, [
       el('div', { class: 'pt-fila-info' }, [
         el('b', { text: (f.producto || 'Carga') + ' — BL ' + f.bl }),
-        el('div', { class: 'tenue', text: [f.cliente || 'sin cliente', f.buque && f.buque + (f.viaje ? ' / ' + f.viaje : ''), f.punto === 10 && f.eta && 'ETA ' + P.fechaCorta(f.eta), f.manifiesto && 'manif. ' + f.manifiesto, f.booking && 'booking ' + f.booking].filter(Boolean).join(' · ') }),
+        el('div', { class: 'tenue', text: [f.cliente || 'sin cliente', f.equipo && 'equipo: ' + f.equipo, f.buque && f.buque + (f.viaje ? ' / ' + f.viaje : ''), f.punto === 10 && f.eta && 'ETA ' + P.fechaCorta(f.eta), f.manifiesto && 'manif. ' + f.manifiesto, f.booking && 'booking ' + f.booking].filter(Boolean).join(' · ') }),
         el('div', { class: 'pt-conts', text: f.conts.length + ' cont.: ' + f.conts.join(', ') }),
       ]),
       el('div', { class: 'pt-fila-ctl' }, [sel, nota, corr.boton]),

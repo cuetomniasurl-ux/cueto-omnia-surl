@@ -1245,13 +1245,14 @@
 
   // Abre un BL guardado en Extractos (para verlo o corregirlo).
   function abrirExtracto(x) { estado.actuales = [{ datos: { ...x.datos }, cliente: clienteDeRegistro(x), notas: x.notas || [], cif: x.cif ? { ...x.cif, aviso: '' } : undefined }]; estado.documentos = []; pintarExtractos(); irA('extractos'); }
-  // Cliente de un contenedor: el suyo propio si se le puso (BL con varios clientes) o, si no, el del BL.
-  function clienteDeContenedor(c) {
-    if (c && String(c.cliente || '').trim()) return String(c.cliente).trim();
+  // Un contenedor puede tener dos clientes a la vez: el de la carga (el del BL) y el del equipo (el suyo, si se le puso).
+  function clienteDeCarga(c) {
     const x = c && estado.datos.extractos.find((e) => String(e.datos.bl || '').toUpperCase() === String(c.bl || '').toUpperCase());
     return x ? clienteDeRegistro(x) : '';
   }
-  window.OmApp = { estado, el, $, aviso, copiar, guardar, irA, abrirExtracto, clienteDeContenedor, dinero, porcentaje, clienteDeRegistro, clientesConocidos, historialFiltrado, resumenSet: () => resumenSet(), fecha };
+  const clienteDeEquipo = (c) => String((c && c.cliente) || '').trim();
+  const clientesDeContenedor = (c) => [...new Set([clienteDeCarga(c), clienteDeEquipo(c)].filter(Boolean))];
+  window.OmApp = { estado, el, $, aviso, copiar, guardar, irA, abrirExtracto, clienteDeCarga, clienteDeEquipo, clientesDeContenedor, dinero, porcentaje, clienteDeRegistro, clientesConocidos, historialFiltrado, resumenSet: () => resumenSet(), fecha };
 
   (async function iniciar() {
     estado.datos = await window.om.leer();

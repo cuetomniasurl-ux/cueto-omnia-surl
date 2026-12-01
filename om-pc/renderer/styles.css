@@ -584,3 +584,4 @@ textarea.campo-lista { resize: vertical; min-height: 0; font: inherit; line-heig
 /* Cliente por contenedor */
 .ct-cliente { display: block; margin-top: 4px; width: 150px; padding: 2px 6px; font-size: 12px; }
 .ct-cliente.propio { border-color: var(--acento, #c8791d); font-weight: 600; }
+.ct-carga { font-size: 11px; margin-top: 2px; }

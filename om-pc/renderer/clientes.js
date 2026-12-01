@@ -30,8 +30,8 @@
   const norm = (s) => String(s || '').toUpperCase().trim();
   function situacion(c) {
     const d = datos();
-    // Sus contenedores: los que tienen su nombre o, sin cliente propio, los de sus BL.
-    const conts = (d.contenedores || []).filter((k) => A.clienteDeContenedor(k) === c);
+    // Sus contenedores: los de sus BL (cliente de la carga) y aquellos en que es cliente del equipo.
+    const conts = (d.contenedores || []).filter((k) => A.clientesDeContenedor(k).includes(c));
     const conCont = new Set(conts.map((k) => norm(k.bl)));
     const bls = d.extractos.filter((x) => A.clienteDeRegistro(x) === c || conCont.has(norm(x.datos.bl)));
     const setBL = new Set(bls.map((x) => norm(x.datos.bl)));
