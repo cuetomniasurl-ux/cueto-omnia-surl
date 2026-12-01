@@ -1243,7 +1243,9 @@
     return { lista, filtros };
   }
 
-  window.OmApp = { estado, el, $, aviso, copiar, guardar, irA, dinero, porcentaje, clienteDeRegistro, clientesConocidos, historialFiltrado, resumenSet: () => resumenSet(), fecha };
+  // Abre un BL guardado en Extractos (para verlo o corregirlo).
+  function abrirExtracto(x) { estado.actuales = [{ datos: { ...x.datos }, cliente: clienteDeRegistro(x), notas: x.notas || [], cif: x.cif ? { ...x.cif, aviso: '' } : undefined }]; estado.documentos = []; pintarExtractos(); irA('extractos'); }
+  window.OmApp = { estado, el, $, aviso, copiar, guardar, irA, abrirExtracto, dinero, porcentaje, clienteDeRegistro, clientesConocidos, historialFiltrado, resumenSet: () => resumenSet(), fecha };
 
   (async function iniciar() {
     estado.datos = await window.om.leer();

@@ -571,3 +571,8 @@ textarea.campo-lista { resize: vertical; min-height: 0; font: inherit; line-heig
 .cl-bls { display: flex; flex-direction: column; gap: 6px; }
 .cl-bl { display: flex; flex-direction: column; gap: 1px; padding: 6px 0; border-top: 1px solid #eef1f5; }
 @media (max-width: 900px) { .cl-cuerpo { grid-template-columns: 1fr; } }
+
+.cl-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cl-tabla th { text-align: left; font-size: 12px; color: var(--gris); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid #e3e8ef; white-space: nowrap; }
+.cl-tabla td { padding: 6px 8px; border-bottom: 1px solid #eef1f5; vertical-align: top; }
+.cl-tabla tr.cl-sinset td { color: var(--gris); font-style: italic; }

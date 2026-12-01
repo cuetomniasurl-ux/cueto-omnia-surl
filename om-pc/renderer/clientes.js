@@ -124,13 +124,42 @@
       el('div', {}, [el('b', { text: String(s.cuenta.extraidos) }), el('span', { text: 'Extraídos sin devolver' })]),
       el('div', {}, [el('b', { text: pend.length ? pend.map(([m, v]) => A.dinero(v, m)).join(' · ') : '—' }), el('span', { text: 'Pendiente de pago' })]),
     ]);
-    const ultimos = s.bls.slice().sort((a, b) => (b.actualizado || b.creado || 0) - (a.actualizado || a.creado || 0)).slice(0, 8);
+    // Todos sus BL, del más reciente al más antiguo, con lo importante de cada uno.
+    const todosBL = s.bls.slice().sort((a, b) => (b.fechaSet || '').localeCompare(a.fechaSet || '') || (b.actualizado || b.creado || 0) - (a.actualizado || a.creado || 0));
+    const estadoBL = (x) => {
+      const cs = s.conts.filter((k) => norm(k.bl) === norm(x.datos.bl));
+      if (!cs.length) return '—';
+      const n = (f) => cs.filter(f).length;
+      const partes = [[n((k) => k.pasos && k.pasos.devolucion), 'devuelto'], [n((k) => k.pasos && k.pasos.extraccion && !k.pasos.devolucion), 'extraído'],
+        [n((k) => k.pasos && (k.pasos.patio || k.pasos.liberacion) && !k.pasos.extraccion), 'en puerto'], [n((k) => !k.pasos || (!k.pasos.patio && !k.pasos.liberacion && !k.pasos.extraccion && !k.pasos.devolucion)), 'en camino']];
+      return partes.filter(([v]) => v).map(([v, t]) => v + ' ' + t).join(' · ');
+    };
+    const tablaBL = el('div', { class: 'cu-scroll', id: 'cl-bls' }, [el('table', { class: 'cl-tabla' }, [
+      el('thead', {}, [el('tr', {}, ['BL', 'Booking', 'Producto', 'Buque / viaje', 'Cont.', 'Cantidad', 'Peso bruto', 'CIF', 'Situación', ''].map((h) => el('th', { text: h })))]),
+      el('tbody', {}, [
+        ...todosBL.map((x) => {
+          const bv = x.seguimiento && x.seguimiento.buque ? x.seguimiento : x.datos;
+          const nC = (String(x.datos.contenedores || '').match(/[A-Z]{4}\d{7}/g) || []).length;
+          return el('tr', {}, [
+            el('td', {}, [el('b', { text: x.datos.bl })]), el('td', { text: x.datos.booking || '—' }), el('td', { text: window.OmBL.productoCorto(x.datos.descripcion) || '—' }),
+            el('td', { text: [bv.buque, bv.viaje].filter(Boolean).join(' / ') || '—' }), el('td', { text: String(nC || '—') }), el('td', { text: x.datos.bultos || '—' }),
+            el('td', { text: x.datos.pesoBruto || '—' }), el('td', { text: x.cif && x.cif.valor != null ? A.dinero(x.cif.valor, x.cif.moneda) : '—' }), el('td', { text: estadoBL(x) }),
+            el('td', {}, [el('button', { class: 'sec peq', text: 'Abrir extracto', onclick: () => A.abrirExtracto(x) })]),
+          ]);
+        }),
+        ...s.bookings.map((b) => el('tr', { class: 'cl-sinset' }, [
+          el('td', { text: b.bl || '—' }), el('td', {}, [el('b', { text: b.numero || '—' })]), el('td', { text: b.producto || '—' }),
+          el('td', { text: [b.buque, b.viaje].filter(Boolean).join(' / ') || '—' }), el('td', { text: '—' }), el('td', { text: '—' }), el('td', { text: '—' }), el('td', { text: '—' }),
+          el('td', { text: 'Booking sin set' }), el('td', {}),
+        ])),
+      ]),
+    ])]);
     caja.replaceChildren(
       el('div', { class: 'fila cl-cab' }, [
         nombre,
         el('span', { class: 'flex' }),
         el('button', { class: 'sec peq', text: 'Copiar ficha', onclick: () => A.copiar(textoFicha(c)) }),
-        el('button', { class: 'sec peq', text: 'Ver sus BL', disabled: !s.bls.length, onclick: () => { A.irA('historial'); $('#h-cliente').value = c; $('#h-cliente').dispatchEvent(new Event('change')); } }),
+        el('button', { class: 'sec peq', text: 'Ver sus BL', disabled: !s.bls.length && !s.bookings.length, onclick: () => { const t = $('#cl-bls'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }),
         el('button', { class: 'sec peq', text: 'Quitar cliente', onclick: () => {
           if (!confirm('¿Quitar «' + c + '»?' + (s.bls.length ? ' Sus ' + s.bls.length + ' BL quedarán sin cliente.' : '') + ' Su ficha se borra.')) return;
           datos().extractos.forEach((x) => { if (A.clienteDeRegistro(x) === c) { x.cliente = ''; x.actualizado = Date.now(); } });
@@ -145,11 +174,8 @@
       resumen,
       el('h2', { class: 'cu-h2', text: 'Ficha' }),
       campos,
-      el('h2', { class: 'cu-h2', text: 'Últimos BL' }),
-      ultimos.length ? el('div', { class: 'cl-bls' }, ultimos.map((x) => {
-        const bv = x.seguimiento && x.seguimiento.buque ? x.seguimiento : x.datos;
-        return el('div', { class: 'cl-bl' }, [el('b', { text: 'BL ' + x.datos.bl }), el('span', { class: 'tenue', text: [window.OmBL.productoCorto(x.datos.descripcion), [bv.buque, bv.viaje].filter(Boolean).join(' / '), x.datos.contenedores].filter(Boolean).join(' · ') })]);
-      })) : el('p', { class: 'tenue', text: 'Sin BL todavía.' }),
+      el('h2', { class: 'cu-h2', text: 'Sus BL (' + s.bls.length + ')' + (s.bookings.length ? ' y bookings sin set (' + s.bookings.length + ')' : '') }),
+      todosBL.length || s.bookings.length ? tablaBL : el('p', { class: 'tenue', text: 'Sin BL todavía.' }),
     );
   }
 
