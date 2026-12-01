@@ -113,6 +113,7 @@ ipcMain.handle('datos:guardar', (_e, parcial) => {
   if (parcial.metas) d.metas = parcial.metas;
   if (parcial.conciliaciones) d.conciliaciones = parcial.conciliaciones;
   if (parcial.conflictos) d.conflictos = parcial.conflictos;
+  if (parcial.fichas) d.fichas = parcial.fichas;
   if (parcial.decisiones) d.decisiones = parcial.decisiones;
   if ('ultimaActualizacion' in parcial) d.ultimaActualizacion = parcial.ultimaActualizacion;
   if ('ultimaLecturaSeguimiento' in parcial) d.ultimaLecturaSeguimiento = parcial.ultimaLecturaSeguimiento;

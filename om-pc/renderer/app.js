@@ -73,6 +73,7 @@
     if (vista === 'metas' && window.OmMetas) window.OmMetas.pintar();
     if (vista === 'parte' && window.OmParte) window.OmParte.pintar();
     if (vista === 'conciliaciones' && window.OmConciliaciones) window.OmConciliaciones.pintar();
+    if (vista === 'clientes' && window.OmClientes) window.OmClientes.pintar();
     if (vista === 'chat') $('#chat-texto').focus();
   }
   document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', () => irA(b.dataset.vista)));
@@ -1121,9 +1122,12 @@
         if (!nuevo || nuevo === c) { inp.value = c; return; }
         const yaExiste = clientesConocidos().includes(nuevo);
         if (yaExiste && !confirm('«' + nuevo + '» ya existe. ¿Unir «' + c + '» con él? Sus BL pasarán a «' + nuevo + '».')) { inp.value = c; return; }
-        estado.datos.extractos.forEach((x) => { if (clienteDeRegistro(x) === c) { x.cliente = nuevo; x.actualizado = Date.now(); } });
-        guardar({ extractos: estado.datos.extractos });
-        guardarListaClientes((estado.datos.ajustes.clientes || []).filter((y) => y !== c).concat(nuevo));
+        if (window.OmClientes) window.OmClientes.renombrar(c, nuevo);
+        else {
+          estado.datos.extractos.forEach((x) => { if (clienteDeRegistro(x) === c) { x.cliente = nuevo; x.actualizado = Date.now(); } });
+          guardar({ extractos: estado.datos.extractos });
+          guardarListaClientes((estado.datos.ajustes.clientes || []).filter((y) => y !== c).concat(nuevo));
+        }
         aviso('«' + c + '» → «' + nuevo + '»' + (n ? ' en ' + n + ' BL' : ''));
         pintarClientes(); pintarListaClientes();
       };

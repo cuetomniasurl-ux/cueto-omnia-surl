@@ -16,6 +16,7 @@
     <button class="nav activo" data-vista="chat"><span class="ico">💬</span>Om</button>
     <button class="nav" data-vista="extractos"><span class="ico">📄</span>Extractos BL</button>
     <button class="nav" data-vista="historial"><span class="ico">🗂️</span>Historial</button>
+    <button class="nav" data-vista="clientes"><span class="ico">👥</span>Clientes</button>
     <button class="nav" data-vista="calendario"><span class="ico">🚢</span>Calendario de buques</button>
     <button class="nav" data-vista="contenedores"><span class="ico">🚛</span>Contenedores</button>
     <button class="nav" data-vista="cuentas"><span class="ico">💵</span>Cuentas por pagar</button>
@@ -276,6 +277,18 @@
   </section>
 
   <!-- CONCILIACIONES -->
+  <section class="vista" id="vista-clientes">
+    <header class="cab"><h1>Clientes</h1><p>La ficha de cada cliente (nombre, dirección, contacto, contrato…) y cómo va su carga: BL, contenedores y lo pendiente de pago.</p></header>
+    <div class="cl-cuerpo">
+      <div class="panel cl-izq">
+        <form class="fila" id="cl-nuevo-form"><input type="text" id="cl-nuevo" placeholder="Nuevo cliente…" aria-label="Nuevo cliente"><button class="pri" type="submit">Añadir</button></form>
+        <input type="search" id="cl-buscar" placeholder="Buscar (nombre, dirección, contacto…)" aria-label="Buscar cliente">
+        <div id="cl-lista" class="cl-lista"></div>
+      </div>
+      <div class="panel cl-der" id="cl-ficha"></div>
+    </div>
+  </section>
+
   <section class="vista" id="vista-conciliaciones">
     <header class="cab"><h1>Conciliaciones</h1><p>Cierre de mes. Con Economía se concilia lo extraído (por la fecha de extracción de cada contenedor); con Liana de Unico Freightways, la documentación (por la fecha del set final, el último corregido con el que se pudo trabajar).</p></header>
     <div class="panel">
@@ -419,6 +432,7 @@
 <script src="parte.js"></script>
 <script src="conciliaciones-logica.js"></script>
 <script src="conciliaciones.js"></script>
+<script src="clientes.js"></script>
 <script src="metas-logica.js"></script>
 <script src="metas.js"></script>
 <script src="reportes.js"></script>

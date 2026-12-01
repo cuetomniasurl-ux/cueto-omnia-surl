@@ -548,3 +548,26 @@ textarea.campo-lista { resize: vertical; min-height: 0; font: inherit; line-heig
 /* Parte: corregir buque / viaje / booking */
 .pt-corregir { flex-basis: 100%; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 8px 0 2px; }
 .pt-corregir input { width: 150px; padding: 4px 7px; font-size: 13px; }
+
+/* Clientes */
+.cl-cuerpo { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
+.cl-izq { display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 170px); overflow: auto; }
+.cl-izq input[type=search] { width: 100%; box-sizing: border-box; }
+.cl-lista { display: flex; flex-direction: column; gap: 4px; }
+.cl-item { text-align: left; background: none; border: 1px solid transparent; border-radius: 8px; padding: 8px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; font: inherit; color: inherit; }
+.cl-item:hover { background: #f3f6fa; }
+.cl-item.activo { background: #eef3fb; border-color: #c9d6ea; }
+.cl-item .tenue { font-size: 12px; }
+.cl-der { max-height: calc(100vh - 170px); overflow: auto; }
+.cl-cab { gap: 8px; align-items: center; }
+.cl-nombre { font-size: 18px; font-weight: 700; padding: 6px 10px; min-width: 260px; }
+.cl-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 14px 0; }
+.cl-resumen > div { background: #f7f9fc; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+.cl-resumen b { font-size: 17px; color: var(--navy); }
+.cl-resumen span { font-size: 12px; color: var(--gris); }
+.cl-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 14px; }
+.cl-campos .campo.ancho { grid-column: 1 / -1; }
+.cl-campos input, .cl-campos textarea { width: 100%; box-sizing: border-box; }
+.cl-bls { display: flex; flex-direction: column; gap: 6px; }
+.cl-bl { display: flex; flex-direction: column; gap: 1px; padding: 6px 0; border-top: 1px solid #eef1f5; }
+@media (max-width: 900px) { .cl-cuerpo { grid-template-columns: 1fr; } }

@@ -159,6 +159,8 @@ function generar(d, ahora) {
       etaPortal: v.etaPortal || '', arribo: v.fechaArribo || '', manifiesto: v.manifiesto || '', etd: v.etd || '',
       zarpe: v.fechaZarpe || '', etaNaviera: v.etaNaviera || '', sinCarga: !!v.oculto,
     })),
+    clientes: Object.entries(d.fichas || {}).map(([nombre, f]) => ({ nombre, razonSocial: f.razonSocial || '', codigo: f.codigo || '', direccion: f.direccion || '',
+      municipio: f.municipio || '', provincia: f.provincia || '', pais: f.pais || '', contacto: f.contacto || '', telefono: f.telefono || '', correo: f.correo || '', contrato: f.contrato || '' })),
     bookings: bookings.map((b) => ({ booking: b.numero || '', bl: b.bl || '', cliente: b.cliente || '', naviera: b.naviera || '', producto: b.producto || '',
       buque: b.buque || '', viaje: b.viaje || '', ultimoEvento: b.estado || '', etd: b.etd || '', zarpe: b.fechaZarpe || '', etaNaviera: b.etaNaviera || '' })),
     cuentas: cuentas.map((c) => ({ concepto: c.concepto || c.bl || '', bl: c.bl || '', cliente: c.cliente || '', acreedor: c.acreedor || '', factura: c.factura || '',
