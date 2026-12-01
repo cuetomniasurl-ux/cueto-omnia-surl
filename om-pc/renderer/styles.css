@@ -580,3 +580,7 @@ textarea.campo-lista { resize: vertical; min-height: 0; font: inherit; line-heig
 .cl-item-sin b { color: #8a4b00; }
 .cl-nombre-fijo { font-size: 18px; }
 .cl-tabla td input[type=text] { width: 180px; padding: 3px 6px; font-size: 13px; }
+
+/* Cliente por contenedor */
+.ct-cliente { display: block; margin-top: 4px; width: 150px; padding: 2px 6px; font-size: 12px; }
+.ct-cliente.propio { border-color: var(--acento, #c8791d); font-weight: 600; }

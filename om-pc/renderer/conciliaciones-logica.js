@@ -46,7 +46,7 @@
       const ext = c.pasos && c.pasos.extraccion;
       if (!ext || mesDe(ext) !== mes) continue;
       const x = porBL.get(norm(c.bl));
-      const cliente = x ? String(x.cliente || '').trim() : '';
+      const cliente = String(c.cliente || '').trim() || (x ? String(x.cliente || '').trim() : ''); // el del contenedor manda
       if (!pasaCliente(clientes, cliente)) continue;
       const fac = x ? facturasDe(x) : [];
       filas.push({

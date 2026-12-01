@@ -92,10 +92,24 @@
     const filaCambios = el('tr', { class: 'ct-cambios', hidden: true }, [el('td', { colspan: '8' }, [
       el('b', { text: 'Registro de ' + c.codigo }),
       ...[...c.cambios].reverse().map((x) => el('div', { text: new Date(x.cuando).toLocaleString('es-ES') + ' · ' +
-        (x.paso === 'alta' ? x.despues : (K.PASOS.find(([k]) => k === x.paso) || [, x.paso])[1] + ': ' + (x.antes ? fechaHora(x.antes) + ' → ' : '') + (x.despues ? fechaHora(x.despues) : 'borrado') + (x.nota ? ' (' + x.nota + ')' : '')) })),
+        (x.paso === 'alta' ? x.despues : x.paso === 'cliente' ? 'Cliente: ' + (x.antes || 'el del BL') + ' → ' + (x.despues || 'el del BL') : (K.PASOS.find(([k]) => k === x.paso) || [, x.paso])[1] + ': ' + (x.antes ? fechaHora(x.antes) + ' → ' : '') + (x.despues ? fechaHora(x.despues) : 'borrado') + (x.nota ? ' (' + x.nota + ')' : '')) })),
     ])]);
+    // Cliente del contenedor: vacío = el del BL. Sirve cuando un BL trae carga de varios clientes.
+    const delBL = reg ? A.clienteDeRegistro(reg) : '';
+    const cli = el('input', { type: 'text', class: 'ct-cliente' + (c.cliente ? ' propio' : ''), list: 'lista-clientes', value: c.cliente || '',
+      placeholder: delBL ? delBL + ' (del BL)' : 'Cliente…', 'aria-label': 'Cliente del contenedor ' + c.codigo, title: 'Déjalo vacío si es el mismo cliente del BL' });
+    cli.addEventListener('change', () => {
+      const nuevo = cli.value.trim() === delBL ? '' : cli.value.trim();
+      if ((c.cliente || '') === nuevo) return;
+      c.cambios.push({ cuando: new Date().toISOString(), paso: 'cliente', antes: c.cliente || '', despues: nuevo, nota: 'a mano' });
+      if (nuevo) c.cliente = nuevo; else delete c.cliente;
+      c.actualizado = Date.now();
+      if (nuevo && !(datos().ajustes.clientes || []).includes(nuevo)) datos().ajustes.clientes = [...new Set([...(datos().ajustes.clientes || []), nuevo])].sort((a, b) => a.localeCompare(b, 'es'));
+      A.guardar({ contenedores: lista(), ajustes: { clientes: datos().ajustes.clientes } });
+      pintar();
+    });
     const fila = el('tr', { class: 'ct-' + estado }, [
-      el('td', {}, [el('b', { text: c.codigo }), c.tipo ? el('div', { class: 'tenue', text: c.tipo }) : null]),
+      el('td', {}, [el('b', { text: c.codigo }), c.tipo ? el('div', { class: 'tenue', text: c.tipo }) : null, cli]),
       ...celdas,
       tiempos,
       el('td', {}, [el('span', { class: 'ct-estado ' + estado, text: K.ESTADOS[estado] })]),
@@ -157,7 +171,7 @@
       const reg = registroBL(c.bl);
       return (!q || c.bl.includes(q) || c.codigo.includes(q)) &&
         (!est || K.estadoDe(c.pasos) === est) &&
-        (!cli || (reg && A.clienteDeRegistro(reg) === cli));
+        (!cli || A.clienteDeContenedor(c) === cli);
     });
     const porBL = new Map();
     visibles.forEach((c) => { if (!porBL.has(c.bl)) porBL.set(c.bl, []); porBL.get(c.bl).push(c); });
@@ -250,7 +264,7 @@
     const cli = $('#ct-cliente').value;
     const visibles = lista().filter((c) => {
       const reg = registroBL(c.bl);
-      return (!q || c.bl.includes(q) || c.codigo.includes(q)) && (!est || K.estadoDe(c.pasos) === est) && (!cli || (reg && A.clienteDeRegistro(reg) === cli));
+      return (!q || c.bl.includes(q) || c.codigo.includes(q)) && (!est || K.estadoDe(c.pasos) === est) && (!cli || A.clienteDeContenedor(c) === cli);
     });
     const filtros = [est ? 'Estado: ' + K.ESTADOS[est] : '', cli ? 'Cliente: ' + cli : '', q ? 'Búsqueda: «' + q + '»' : ''].filter(Boolean);
     return { visibles, filtros, registroBL, fechaHora };

@@ -30,9 +30,11 @@
   const norm = (s) => String(s || '').toUpperCase().trim();
   function situacion(c) {
     const d = datos();
-    const bls = d.extractos.filter((x) => A.clienteDeRegistro(x) === c);
+    // Sus contenedores: los que tienen su nombre o, sin cliente propio, los de sus BL.
+    const conts = (d.contenedores || []).filter((k) => A.clienteDeContenedor(k) === c);
+    const conCont = new Set(conts.map((k) => norm(k.bl)));
+    const bls = d.extractos.filter((x) => A.clienteDeRegistro(x) === c || conCont.has(norm(x.datos.bl)));
     const setBL = new Set(bls.map((x) => norm(x.datos.bl)));
-    const conts = (d.contenedores || []).filter((k) => setBL.has(norm(k.bl)));
     const cuenta = { camino: 0, puerto: 0, extraidos: 0, devueltos: 0 };
     for (const k of conts) {
       const p = k.pasos || {};
@@ -185,7 +187,9 @@
       el('tbody', {}, [
         ...todosBL.map((x) => {
           const bv = x.seguimiento && x.seguimiento.buque ? x.seguimiento : x.datos;
-          const nC = (String(x.datos.contenedores || '').match(/[A-Z]{4}\d{7}/g) || []).length;
+          const propios = s.conts.filter((k) => norm(k.bl) === norm(x.datos.bl)).length;
+          const total = (String(x.datos.contenedores || '').match(/[A-Z]{4}\d{7}/g) || []).length;
+          const nC = propios && total && propios < total ? propios + ' de ' + total : propios || total;
           return el('tr', {}, [
             el('td', {}, [el('b', { text: x.datos.bl })]), el('td', { text: x.datos.booking || '—' }), el('td', { text: window.OmBL.productoCorto(x.datos.descripcion) || '—' }),
             el('td', { text: [bv.buque, bv.viaje].filter(Boolean).join(' / ') || '—' }), el('td', { text: String(nC || '—') }), el('td', { text: x.datos.bultos || '—' }),

@@ -90,7 +90,7 @@
   // ---------- extractos ----------
   // Clientes ya usados, para autocompletar y para el filtro del historial.
   function clientesConocidos() {
-    const set = new Set([...(estado.datos.ajustes.clientes || []), ...estado.datos.extractos.map(clienteDeRegistro)].filter(Boolean));
+    const set = new Set([...(estado.datos.ajustes.clientes || []), ...estado.datos.extractos.map(clienteDeRegistro), ...(estado.datos.contenedores || []).map((c) => String(c.cliente || '').trim())].filter(Boolean));
     return [...set].sort((a, b) => a.localeCompare(b, 'es'));
   }
   function pintarListaClientes() {
@@ -1245,7 +1245,13 @@
 
   // Abre un BL guardado en Extractos (para verlo o corregirlo).
   function abrirExtracto(x) { estado.actuales = [{ datos: { ...x.datos }, cliente: clienteDeRegistro(x), notas: x.notas || [], cif: x.cif ? { ...x.cif, aviso: '' } : undefined }]; estado.documentos = []; pintarExtractos(); irA('extractos'); }
-  window.OmApp = { estado, el, $, aviso, copiar, guardar, irA, abrirExtracto, dinero, porcentaje, clienteDeRegistro, clientesConocidos, historialFiltrado, resumenSet: () => resumenSet(), fecha };
+  // Cliente de un contenedor: el suyo propio si se le puso (BL con varios clientes) o, si no, el del BL.
+  function clienteDeContenedor(c) {
+    if (c && String(c.cliente || '').trim()) return String(c.cliente).trim();
+    const x = c && estado.datos.extractos.find((e) => String(e.datos.bl || '').toUpperCase() === String(c.bl || '').toUpperCase());
+    return x ? clienteDeRegistro(x) : '';
+  }
+  window.OmApp = { estado, el, $, aviso, copiar, guardar, irA, abrirExtracto, clienteDeContenedor, dinero, porcentaje, clienteDeRegistro, clientesConocidos, historialFiltrado, resumenSet: () => resumenSet(), fecha };
 
   (async function iniciar() {
     estado.datos = await window.om.leer();
