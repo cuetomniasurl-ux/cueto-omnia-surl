@@ -46,8 +46,8 @@
       if (p.extraccion || p.devolucion) continue; // ya salió del puerto: fuera del parte
       const x = porBL.get(norm(c.bl));
       const d = x ? x.datos : {};
-      const cliente = x ? String(x.cliente || '').trim() : ''; // cliente de la carga (BL)
-      const equipo = String(c.cliente || '').trim(); // cliente del equipo (contenedor), si es otro
+      const cliente = String(c.clienteCarga || '').trim() || (x ? String(x.cliente || '').trim() : ''); // dueño de la carga (si no, el del BL)
+      const equipo = String(c.clienteEquipo || '').trim(); // dueño del equipo (el vacío)
       if (!pasa(cliente) && !(equipo && pasa(equipo))) continue;
       const bv = x && x.seguimiento && x.seguimiento.buque ? x.seguimiento : d; // el seguimiento manda si cambió el buque
       const key = bv.buque ? claveViaje(bv.buque, bv.viaje) : '';
@@ -60,7 +60,7 @@
       else if (Number(g.punto) === 10 && !p.patio) { punto = 10; auto = false; } // «en camino» puesto a mano (no llegó a patio)
       else if (p.patio || arribado(v)) punto = v && !v.manifiesto ? 6 : 0; // 0 = en puerto, falta decir qué está pendiente
       else punto = 10;
-      const id = norm(c.bl) + '|' + punto + '|' + equipo;
+      const id = norm(c.bl) + '|' + punto + '|' + cliente + '|' + equipo;
       if (!grupos.has(id)) {
         grupos.set(id, {
           punto, auto, bl: norm(c.bl), cliente, equipo: equipo !== cliente ? equipo : '', producto: prod(d.descripcion), buque: bv.buque || '', viaje: bv.viaje || '', naviera: d.naviera || '',

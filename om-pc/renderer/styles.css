@@ -585,3 +585,7 @@ textarea.campo-lista { resize: vertical; min-height: 0; font: inherit; line-heig
 .ct-cliente { display: block; margin-top: 4px; width: 150px; padding: 2px 6px; font-size: 12px; }
 .ct-cliente.propio { border-color: var(--acento, #c8791d); font-weight: 600; }
 .ct-carga { font-size: 11px; margin-top: 2px; }
+
+.ct-cli { display: flex; align-items: center; gap: 4px; margin-top: 3px; }
+.ct-cli span { font-size: 11px; color: var(--gris); width: 44px; }
+.ct-cli .ct-cliente { margin-top: 0; width: 140px; }

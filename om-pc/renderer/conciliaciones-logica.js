@@ -46,8 +46,8 @@
       const ext = c.pasos && c.pasos.extraccion;
       if (!ext || mesDe(ext) !== mes) continue;
       const x = porBL.get(norm(c.bl));
-      const cliente = x ? String(x.cliente || '').trim() : ''; // cliente de la carga
-      const equipo = String(c.cliente || '').trim(); // cliente del equipo, si es otro
+      const cliente = String(c.clienteCarga || '').trim() || (x ? String(x.cliente || '').trim() : ''); // dueño de la carga
+      const equipo = String(c.clienteEquipo || '').trim(); // dueño del equipo (vacío)
       if (!pasaCliente(clientes, cliente) && !(equipo && pasaCliente(clientes, equipo))) continue;
       const fac = x ? facturasDe(x) : [];
       filas.push({
@@ -79,7 +79,8 @@
       const cliente = String(x.cliente || '').trim();
       const bl = norm(x.datos.bl);
       // Clientes del equipo de sus contenedores: el BL cuenta también para ellos.
-      const equipos = [...new Set((contenedores || []).filter((c) => norm(c.bl) === bl && String(c.cliente || '').trim() && String(c.cliente).trim() !== cliente).map((c) => String(c.cliente).trim()))];
+      // Los demás clientes de sus contenedores (carga o equipo): el BL cuenta también para ellos.
+      const equipos = [...new Set((contenedores || []).filter((c) => norm(c.bl) === bl).flatMap((c) => [c.clienteCarga, c.clienteEquipo]).map((v) => String(v || '').trim()).filter((v) => v && v !== cliente))];
       if (!pasaCliente(clientes, cliente) && !equipos.some((e) => pasaCliente(clientes, e))) continue;
       const nConts = new Set([...(String(x.datos.contenedores || '').match(/[A-Z]{4}\d{7}/g) || []),
         ...(contenedores || []).filter((c) => norm(c.bl) === bl).map((c) => c.codigo)]).size;

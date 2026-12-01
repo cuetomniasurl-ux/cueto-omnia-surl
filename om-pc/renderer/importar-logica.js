@@ -216,6 +216,7 @@
       for (const k of PASOS) { const f = fecha((c.pasos || {})[k]); if (f) pasos[k] = f; }
       if (!x) {
         d.contenedores.push({ id: id('CT'), bl, codigo, tipo: up(c.tipo), pasos, nota: '', creado: ya, actualizado: ya, importado: true,
+          ...(txt(c.clienteCarga) ? { clienteCarga: txt(c.clienteCarga) } : {}), ...(txt(c.clienteEquipo) ? { clienteEquipo: txt(c.clienteEquipo) } : {}),
           cambios: [{ cuando: new Date(ya).toISOString(), paso: 'alta', antes: '', despues: 'Importado del paquete de Claude' }] });
         r.contenedores.nuevos++;
         continue;

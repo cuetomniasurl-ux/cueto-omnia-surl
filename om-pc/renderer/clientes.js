@@ -80,7 +80,8 @@
     const q = est.q.toUpperCase();
     const lista = todos.filter((c) => !q || c.toUpperCase().includes(q) || Object.values(fichas()[c] || {}).some((v) => String(v).toUpperCase().includes(q)));
     const SIN = '__sin__';
-    const sinCliente = datos().extractos.filter((x) => !A.clienteDeRegistro(x));
+    const todosAsignados = (x) => { const cs = (datos().contenedores || []).filter((k) => norm(k.bl) === norm(x.datos.bl)); return cs.length && cs.every((k) => String(k.clienteCarga || '').trim()); };
+    const sinCliente = datos().extractos.filter((x) => !A.clienteDeRegistro(x) && !todosAsignados(x));
     if (!est.sel || (est.sel !== SIN && !todos.includes(est.sel))) est.sel = sinCliente.length ? SIN : lista[0] || '';
     const itemSin = sinCliente.length ? [el('button', { class: 'cl-item cl-item-sin' + (est.sel === SIN ? ' activo' : ''), type: 'button', onclick: () => { est.sel = SIN; pintar(); } }, [
       el('b', { text: '⚠ Sin cliente' }), el('span', { class: 'tenue', text: sinCliente.length + ' BL por asignar' }),
@@ -96,7 +97,7 @@
 
   // BL sin cliente: se les asigna aquí mismo (uno a uno o varios de golpe).
   function pintarSinCliente(caja) {
-    const lista = datos().extractos.filter((x) => !A.clienteDeRegistro(x))
+    const lista = datos().extractos.filter((x) => !A.clienteDeRegistro(x) && !(() => { const cs = (datos().contenedores || []).filter((k) => norm(k.bl) === norm(x.datos.bl)); return cs.length && cs.every((k) => String(k.clienteCarga || '').trim()); })())
       .sort((a, b) => String(b.fechaSet || '').localeCompare(String(a.fechaSet || '')) || (b.creado || 0) - (a.creado || 0));
     const clientes = A.clientesConocidos();
     const dl = el('datalist', { id: 'cl-dl' }, clientes.map((c) => el('option', { value: c })));

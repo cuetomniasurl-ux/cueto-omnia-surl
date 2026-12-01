@@ -46,15 +46,28 @@ console.log('OK: parte de las 4');
   const P2 = require('../renderer/parte-logica.js');
   const r = P2.armar({
     extractos: [{ cliente: 'Cogru', datos: { bl: 'BLX', buque: 'B', viaje: '1' } }],
-    contenedores: [{ bl: 'BLX', codigo: 'AAAU1111110', pasos: {} }, { bl: 'BLX', codigo: 'BBBU2222220', cliente: 'Lazaro', pasos: {} }],
+    contenedores: [{ bl: 'BLX', codigo: 'AAAU1111110', pasos: {} }, { bl: 'BLX', codigo: 'BBBU2222220', clienteEquipo: 'Lazaro', pasos: {} }],
     viajes: [], bookings: [],
   });
   assert.strictEqual(r.filas.length, 2);
   assert.deepStrictEqual(r.filas.map((f) => f.cliente), ['Cogru', 'Cogru']); // cliente de la carga en los dos
   assert.deepStrictEqual(r.filas.map((f) => f.equipo).sort(), ['', 'Lazaro']); // y el del equipo en el suyo
-  const solo = P2.armar({ extractos: [{ cliente: 'Cogru', datos: { bl: 'BLX', buque: 'B', viaje: '1' } }], contenedores: [{ bl: 'BLX', codigo: 'AAAU1111110', pasos: {} }, { bl: 'BLX', codigo: 'BBBU2222220', cliente: 'Lazaro', pasos: {} }], viajes: [], bookings: [], filtroClientes: ['Lazaro'] });
+  const solo = P2.armar({ extractos: [{ cliente: 'Cogru', datos: { bl: 'BLX', buque: 'B', viaje: '1' } }], contenedores: [{ bl: 'BLX', codigo: 'AAAU1111110', pasos: {} }, { bl: 'BLX', codigo: 'BBBU2222220', clienteEquipo: 'Lazaro', pasos: {} }], viajes: [], bookings: [], filtroClientes: ['Lazaro'] });
   assert.deepStrictEqual(solo.filas.map((f) => f.conts), [['BBBU2222220']]);
-  const cog = P2.armar({ extractos: [{ cliente: 'Cogru', datos: { bl: 'BLX', buque: 'B', viaje: '1' } }], contenedores: [{ bl: 'BLX', codigo: 'AAAU1111110', pasos: {} }, { bl: 'BLX', codigo: 'BBBU2222220', cliente: 'Lazaro', pasos: {} }], viajes: [], bookings: [], filtroClientes: ['Cogru'] });
+  const cog = P2.armar({ extractos: [{ cliente: 'Cogru', datos: { bl: 'BLX', buque: 'B', viaje: '1' } }], contenedores: [{ bl: 'BLX', codigo: 'AAAU1111110', pasos: {} }, { bl: 'BLX', codigo: 'BBBU2222220', clienteEquipo: 'Lazaro', pasos: {} }], viajes: [], bookings: [], filtroClientes: ['Cogru'] });
   assert.strictEqual(cog.filas.reduce((t, f) => t + f.conts.length, 0), 2); // para la carga cuentan los dos
   console.log('OK: cliente de la carga y cliente del equipo en el parte');
+}
+
+// Un BL con 2 contenedores y 4 clientes: cada contenedor con su dueño de la carga y su dueño del equipo.
+{
+  const P3 = require('../renderer/parte-logica.js');
+  const base = { extractos: [{ cliente: '', datos: { bl: 'BLY', buque: 'B', viaje: '1' } }], viajes: [], bookings: [],
+    contenedores: [{ bl: 'BLY', codigo: 'AAAU1111110', clienteCarga: 'Cogru', clienteEquipo: 'Naviera X', pasos: {} }, { bl: 'BLY', codigo: 'BBBU2222220', clienteCarga: 'Lazaro', clienteEquipo: 'Janio', pasos: {} }] };
+  const r = P3.armar(base);
+  assert.strictEqual(r.filas.length, 2);
+  for (const [cli, cont] of [['Cogru', 'AAAU1111110'], ['Naviera X', 'AAAU1111110'], ['Lazaro', 'BBBU2222220'], ['Janio', 'BBBU2222220']]) {
+    assert.deepStrictEqual(P3.armar({ ...base, filtroClientes: [cli] }).filas.map((f) => f.conts), [[cont]], cli);
+  }
+  console.log('OK: 4 clientes en un BL de 2 contenedores');
 }

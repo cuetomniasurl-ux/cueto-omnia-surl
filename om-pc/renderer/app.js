@@ -90,7 +90,7 @@
   // ---------- extractos ----------
   // Clientes ya usados, para autocompletar y para el filtro del historial.
   function clientesConocidos() {
-    const set = new Set([...(estado.datos.ajustes.clientes || []), ...estado.datos.extractos.map(clienteDeRegistro), ...(estado.datos.contenedores || []).map((c) => String(c.cliente || '').trim())].filter(Boolean));
+    const set = new Set([...(estado.datos.ajustes.clientes || []), ...estado.datos.extractos.map(clienteDeRegistro), ...(estado.datos.contenedores || []).flatMap((c) => [c.clienteCarga, c.clienteEquipo].map((v) => String(v || '').trim()))].filter(Boolean));
     return [...set].sort((a, b) => a.localeCompare(b, 'es'));
   }
   function pintarListaClientes() {
@@ -1245,12 +1245,14 @@
 
   // Abre un BL guardado en Extractos (para verlo o corregirlo).
   function abrirExtracto(x) { estado.actuales = [{ datos: { ...x.datos }, cliente: clienteDeRegistro(x), notas: x.notas || [], cif: x.cif ? { ...x.cif, aviso: '' } : undefined }]; estado.documentos = []; pintarExtractos(); irA('extractos'); }
-  // Un contenedor puede tener dos clientes a la vez: el de la carga (el del BL) y el del equipo (el suyo, si se le puso).
+  // Cada contenedor tiene dos clientes: el de la carga (dueño de la mercancía; si no se pone, el del BL)
+  // y el del equipo (dueño del contenedor, del vacío).
   function clienteDeCarga(c) {
+    if (c && String(c.clienteCarga || '').trim()) return String(c.clienteCarga).trim();
     const x = c && estado.datos.extractos.find((e) => String(e.datos.bl || '').toUpperCase() === String(c.bl || '').toUpperCase());
     return x ? clienteDeRegistro(x) : '';
   }
-  const clienteDeEquipo = (c) => String((c && c.cliente) || '').trim();
+  const clienteDeEquipo = (c) => String((c && c.clienteEquipo) || '').trim();
   const clientesDeContenedor = (c) => [...new Set([clienteDeCarga(c), clienteDeEquipo(c)].filter(Boolean))];
   window.OmApp = { estado, el, $, aviso, copiar, guardar, irA, abrirExtracto, clienteDeCarga, clienteDeEquipo, clientesDeContenedor, dinero, porcentaje, clienteDeRegistro, clientesConocidos, historialFiltrado, resumenSet: () => resumenSet(), fecha };
 
@@ -1258,6 +1260,8 @@
     estado.datos = await window.om.leer();
     estado.datos.pagos = estado.datos.pagos || [];
     estado.datos.contenedores = estado.datos.contenedores || [];
+    // 2.10.3/2.10.4 guardaban el cliente del equipo en «cliente»: pasa a «clienteEquipo».
+    for (const c of estado.datos.contenedores) if (c.cliente && !c.clienteEquipo) { c.clienteEquipo = c.cliente; delete c.cliente; }
     estado.datos.viajes = estado.datos.viajes || [];
     estado.datos.bookings = estado.datos.bookings || [];
     pintarListaClientes();

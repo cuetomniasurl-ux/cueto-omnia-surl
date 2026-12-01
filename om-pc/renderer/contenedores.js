@@ -92,25 +92,30 @@
     const filaCambios = el('tr', { class: 'ct-cambios', hidden: true }, [el('td', { colspan: '8' }, [
       el('b', { text: 'Registro de ' + c.codigo }),
       ...[...c.cambios].reverse().map((x) => el('div', { text: new Date(x.cuando).toLocaleString('es-ES') + ' · ' +
-        (x.paso === 'alta' ? x.despues : x.paso === 'cliente' ? 'Cliente del equipo: ' + (x.antes || '—') + ' → ' + (x.despues || '—') : (K.PASOS.find(([k]) => k === x.paso) || [, x.paso])[1] + ': ' + (x.antes ? fechaHora(x.antes) + ' → ' : '') + (x.despues ? fechaHora(x.despues) : 'borrado') + (x.nota ? ' (' + x.nota + ')' : '')) })),
+        (x.paso === 'alta' ? x.despues : /^cliente/.test(x.paso) ? (x.paso === 'clienteCarga' ? 'Cliente de la carga: ' : 'Cliente del equipo: ') + (x.antes || '—') + ' → ' + (x.despues || '—') : (K.PASOS.find(([k]) => k === x.paso) || [, x.paso])[1] + ': ' + (x.antes ? fechaHora(x.antes) + ' → ' : '') + (x.despues ? fechaHora(x.despues) : 'borrado') + (x.nota ? ' (' + x.nota + ')' : '')) })),
     ])]);
-    // Cliente del equipo: además del cliente de la carga (el del BL). Vacío = solo el de la carga.
+    // Dos clientes por contenedor: el de la carga (vacío = el del BL) y el del equipo (dueño del vacío).
     const delBL = reg ? A.clienteDeRegistro(reg) : '';
-    const cli = el('input', { type: 'text', class: 'ct-cliente' + (c.cliente ? ' propio' : ''), list: 'lista-clientes', value: c.cliente || '',
-      placeholder: 'Cliente del equipo…', 'aria-label': 'Cliente del equipo ' + c.codigo, title: 'Cliente del equipo (contenedor). El de la carga es el del BL' + (delBL ? ': ' + delBL : '') + '. Los dos cuentan.' });
-    cli.addEventListener('change', () => {
-      const nuevo = cli.value.trim() === delBL ? '' : cli.value.trim();
-      if ((c.cliente || '') === nuevo) return;
-      c.cambios.push({ cuando: new Date().toISOString(), paso: 'cliente', antes: c.cliente || '', despues: nuevo, nota: 'a mano' });
-      if (nuevo) c.cliente = nuevo; else delete c.cliente;
-      c.actualizado = Date.now();
-      if (nuevo && !(datos().ajustes.clientes || []).includes(nuevo)) datos().ajustes.clientes = [...new Set([...(datos().ajustes.clientes || []), nuevo])].sort((a, b) => a.localeCompare(b, 'es'));
-      A.guardar({ contenedores: lista(), ajustes: { clientes: datos().ajustes.clientes } });
-      pintar();
-    });
+    const casilla = (campo, nombre, placeholder) => {
+      const inp = el('input', { type: 'text', class: 'ct-cliente' + (c[campo] ? ' propio' : ''), list: 'lista-clientes', value: c[campo] || '', placeholder,
+        'aria-label': nombre + ' ' + c.codigo, title: nombre });
+      inp.addEventListener('change', () => {
+        let nuevo = inp.value.trim();
+        if (campo === 'clienteCarga' && nuevo === delBL) nuevo = '';
+        if ((c[campo] || '') === nuevo) return;
+        c.cambios.push({ cuando: new Date().toISOString(), paso: campo, antes: c[campo] || '', despues: nuevo, nota: 'a mano' });
+        if (nuevo) c[campo] = nuevo; else delete c[campo];
+        c.actualizado = Date.now();
+        if (nuevo && !(datos().ajustes.clientes || []).includes(nuevo)) datos().ajustes.clientes = [...new Set([...(datos().ajustes.clientes || []), nuevo])].sort((a, b) => a.localeCompare(b, 'es'));
+        A.guardar({ contenedores: lista(), ajustes: { clientes: datos().ajustes.clientes } });
+        pintar();
+      });
+      return el('label', { class: 'ct-cli' }, [el('span', { text: nombre }), inp]);
+    };
+    const cliCarga = casilla('clienteCarga', 'Carga', delBL ? delBL + ' (del BL)' : 'Cliente de la carga…');
+    const cliEquipo = casilla('clienteEquipo', 'Equipo', 'Dueño del vacío…');
     const fila = el('tr', { class: 'ct-' + estado }, [
-      el('td', {}, [el('b', { text: c.codigo }), c.tipo ? el('div', { class: 'tenue', text: c.tipo }) : null,
-        el('div', { class: 'tenue ct-carga', text: 'Carga: ' + (delBL || 'sin cliente') }), cli]),
+      el('td', {}, [el('b', { text: c.codigo }), c.tipo ? el('div', { class: 'tenue', text: c.tipo }) : null, cliCarga, cliEquipo]),
       ...celdas,
       tiempos,
       el('td', {}, [el('span', { class: 'ct-estado ' + estado, text: K.ESTADOS[estado] })]),
