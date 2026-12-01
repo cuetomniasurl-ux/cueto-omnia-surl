@@ -77,8 +77,13 @@
     const todos = A.clientesConocidos();
     const q = est.q.toUpperCase();
     const lista = todos.filter((c) => !q || c.toUpperCase().includes(q) || Object.values(fichas()[c] || {}).some((v) => String(v).toUpperCase().includes(q)));
-    if (!est.sel || !todos.includes(est.sel)) est.sel = lista[0] || '';
-    $('#cl-lista').replaceChildren(...(lista.length ? lista.map((c) => {
+    const SIN = '__sin__';
+    const sinCliente = datos().extractos.filter((x) => !A.clienteDeRegistro(x));
+    if (!est.sel || (est.sel !== SIN && !todos.includes(est.sel))) est.sel = sinCliente.length ? SIN : lista[0] || '';
+    const itemSin = sinCliente.length ? [el('button', { class: 'cl-item cl-item-sin' + (est.sel === SIN ? ' activo' : ''), type: 'button', onclick: () => { est.sel = SIN; pintar(); } }, [
+      el('b', { text: '⚠ Sin cliente' }), el('span', { class: 'tenue', text: sinCliente.length + ' BL por asignar' }),
+    ])] : [];
+    $('#cl-lista').replaceChildren(...itemSin, ...(lista.length ? lista.map((c) => {
       const s = situacion(c);
       return el('button', { class: 'cl-item' + (c === est.sel ? ' activo' : ''), type: 'button', onclick: () => { est.sel = c; pintar(); } }, [
         el('b', { text: c }),
@@ -87,9 +92,50 @@
     }) : [el('p', { class: 'tenue', text: todos.length ? 'Nada coincide.' : 'Aún no hay clientes. Añade uno arriba.' })]));
   }
 
+  // BL sin cliente: se les asigna aquí mismo (uno a uno o varios de golpe).
+  function pintarSinCliente(caja) {
+    const lista = datos().extractos.filter((x) => !A.clienteDeRegistro(x))
+      .sort((a, b) => String(b.fechaSet || '').localeCompare(String(a.fechaSet || '')) || (b.creado || 0) - (a.creado || 0));
+    const clientes = A.clientesConocidos();
+    const dl = el('datalist', { id: 'cl-dl' }, clientes.map((c) => el('option', { value: c })));
+    const marcados = new Set();
+    const asignar = (xs, cliente) => {
+      const c = String(cliente || '').trim();
+      if (!c) return;
+      xs.forEach((x) => { x.cliente = c; x.actualizado = Date.now(); });
+      if (!clientes.includes(c)) datos().ajustes.clientes = [...new Set([...(datos().ajustes.clientes || []), c])].sort((a, b) => a.localeCompare(b, 'es'));
+      A.guardar({ extractos: datos().extractos, ajustes: { clientes: datos().ajustes.clientes } });
+      A.aviso(xs.length + ' BL → ' + c);
+      pintar();
+    };
+    const varios = el('input', { type: 'text', list: 'cl-dl', placeholder: 'Cliente para los marcados…', 'aria-label': 'Cliente para los BL marcados' });
+    caja.replaceChildren(
+      dl,
+      el('div', { class: 'fila cl-cab' }, [el('b', { class: 'cl-nombre-fijo', text: '⚠ BL sin cliente (' + lista.length + ')' })]),
+      el('p', { class: 'tenue', text: 'Escribe o elige el cliente de cada BL (se guarda al salir de la casilla), o marca varios y asígnalos de una vez.' }),
+      el('div', { class: 'fila' }, [varios, el('button', { class: 'pri peq', text: 'Asignar a los marcados', onclick: () => asignar(lista.filter((x) => marcados.has(x)), varios.value) })]),
+      el('div', { class: 'cu-scroll' }, [el('table', { class: 'cl-tabla' }, [
+        el('thead', {}, [el('tr', {}, ['', 'BL', 'Producto', 'Buque / viaje', 'Contenedores', 'Factura', 'Consignatario', 'Cliente'].map((h) => el('th', { text: h })))]),
+        el('tbody', {}, lista.map((x) => {
+          const bv = x.seguimiento && x.seguimiento.buque ? x.seguimiento : x.datos;
+          const inp = el('input', { type: 'text', list: 'cl-dl', placeholder: 'Cliente…', 'aria-label': 'Cliente del BL ' + x.datos.bl });
+          inp.addEventListener('change', () => asignar([x], inp.value));
+          return el('tr', {}, [
+            el('td', {}, [el('input', { type: 'checkbox', 'aria-label': 'Marcar ' + x.datos.bl, onchange: (e) => { if (e.target.checked) marcados.add(x); else marcados.delete(x); } })]),
+            el('td', {}, [el('b', { text: x.datos.bl })]), el('td', { text: window.OmBL.productoCorto(x.datos.descripcion) || '—' }),
+            el('td', { text: [bv.buque, bv.viaje].filter(Boolean).join(' / ') || '—' }), el('td', { text: String((String(x.datos.contenedores || '').match(/[A-Z]{4}\d{7}/g) || []).length || '—') }),
+            el('td', { text: (x.facturas || []).map((f) => f.numero).join(' + ') || (x.cif && x.cif.fuente) || '—' }), el('td', { text: x.datos.consignatario || '—' }),
+            el('td', {}, [inp]),
+          ]);
+        })),
+      ])]),
+    );
+  }
+
   function pintarFicha() {
     const c = est.sel;
     const caja = $('#cl-ficha');
+    if (c === '__sin__') { pintarSinCliente(caja); return; }
     if (!c) { caja.replaceChildren(el('div', { class: 'vacio', text: 'Elige un cliente o añade uno nuevo.' })); return; }
     const f = fichas()[c] || {};
     const s = situacion(c);

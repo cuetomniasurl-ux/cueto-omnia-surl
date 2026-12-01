@@ -121,6 +121,8 @@
         if (cif && !(x.cif && x.cif.valor)) { x.cif = cif; cambio = true; }
         if (cambio) { x.actualizado = ya; r.bls.completados++; }
       }
+      // La factura del paquete (aunque no traiga CIF) queda como factura del BL.
+      if (txt(b.factura) && !(x.facturas && x.facturas.length)) x.facturas = String(b.factura).split(/\s*\+\s*/).filter(Boolean).map((numero) => ({ numero: numero.trim(), fecha: '', total: null }));
       if (txt(b.cliente) && !d.clientes.includes(txt(b.cliente))) d.clientes.push(txt(b.cliente));
     }
 

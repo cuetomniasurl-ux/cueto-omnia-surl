@@ -1,7 +1,7 @@
 {
   "name": "om-pc",
   "productName": "Om",
-  "version": "2.10.1",
+  "version": "2.10.2",
   "description": "Om, el asistente de Beatriz, en el PC: extractos de BL y chat.",
   "main": "main.js",
   "author": "Cueto Omnia SURL",
