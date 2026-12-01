@@ -58,13 +58,55 @@
   }
 
   // ---------- un renglón por BL ----------
+  // Corregir la correlación BL ↔ buque / viaje / booking (vale para todos los módulos; el BL guardado no se toca).
+  const norm = (s) => String(s || '').toUpperCase().replace(/\s+/g, ' ').trim();
+  function corregir(f, buque, viaje, booking) {
+    const x = A.estado.datos.extractos.find((y) => norm(y.datos.bl) === f.bl);
+    if (!x) return;
+    const ahora = new Date().toISOString();
+    const K = window.OmCalLogica;
+    const delBL = K.claveViaje(x.datos.buque, x.datos.viaje);
+    const nueva = K.claveViaje(buque, viaje);
+    if (buque) {
+      if (nueva === delBL) delete x.seguimiento;
+      else x.seguimiento = { buque: norm(buque), viaje: norm(viaje), cuando: ahora, fuente: 'a mano' };
+    }
+    const bkAntes = x.datos.booking || '';
+    if (booking !== undefined && norm(booking) !== norm(bkAntes)) x.datos.booking = norm(booking);
+    // El booking en seguimiento (si lo hay) pasa al mismo buque/viaje.
+    for (const b of A.estado.datos.bookings || []) {
+      const es = (b.bl && norm(b.bl) === f.bl) || (x.datos.booking && b.numero && K.mismoBooking(b.numero, x.datos.booking));
+      if (!es || !buque) continue;
+      (b.cambios = b.cambios || []).push({ cuando: ahora, campo: 'buque', antes: (b.buque || '') + ' / ' + (b.viaje || ''), despues: norm(buque) + ' / ' + norm(viaje), fuente: 'a mano' });
+      b.buque = norm(buque); b.viaje = norm(viaje);
+    }
+    // Si cambió el buque, los contenedores vuelven a lo automático (el punto lo decide el buque nuevo).
+    if (nueva !== K.claveViaje(f.buque, f.viaje)) for (const c of conts()) if (norm(c.bl) === f.bl && c.gestion) delete c.gestion.punto;
+    A.guardar({ extractos: A.estado.datos.extractos, bookings: A.estado.datos.bookings, contenedores: conts() });
+    A.aviso('BL ' + f.bl + ': ahora va en ' + norm(buque) + (viaje ? ' / ' + norm(viaje) : '') + (booking ? ' · booking ' + norm(booking) : ''));
+    pintar();
+  }
+  function editorCorrelacion(f) {
+    const ib = el('input', { type: 'text', value: f.buque, placeholder: 'Buque', 'aria-label': 'Buque' });
+    const iv = el('input', { type: 'text', value: f.viaje, placeholder: 'Viaje', 'aria-label': 'Viaje' });
+    const ik = el('input', { type: 'text', value: f.booking, placeholder: 'Booking', 'aria-label': 'Booking' });
+    const caja = el('div', { class: 'pt-corregir', hidden: true }, [
+      el('span', { class: 'tenue', text: 'Buque, viaje y booking en que va de verdad este BL:' }), ib, iv, ik,
+      el('button', { class: 'pri peq', text: 'Guardar', onclick: () => { if (!ib.value.trim()) { A.aviso('Pon al menos el buque'); return; } corregir(f, ib.value.trim(), iv.value.trim(), ik.value.trim()); } }),
+    ]);
+    const boton = el('button', { class: 'sec peq', text: 'Corregir buque / viaje / booking', onclick: () => { caja.hidden = !caja.hidden; } });
+    return { boton, caja };
+  }
+
   function fila(f) {
     const enPuertoSinLiberar = f.punto !== 1 && f.punto !== 10;
     const sel = enPuertoSinLiberar ? el('select', { 'aria-label': 'Qué está pendiente del BL ' + f.bl }, [
       el('option', { value: '', text: f.punto === 6 && f.auto ? '6 · En puerto sin manifiesto (automático)' : '— ¿Qué está pendiente? —' }),
       ...P.PUNTOS.filter(([n]) => P.ELEGIBLES.includes(n)).map(([n, nombre]) => el('option', { value: String(n), text: n + ' · ' + nombre, selected: !f.auto && f.punto === n })),
-    ]) : null;
-    if (sel) sel.addEventListener('change', () => { marcar(f, { punto: sel.value ? Number(sel.value) : '' }); pintar(); });
+      el('option', { value: '10', text: '10 · En camino (todavía no ha llegado)' }),
+    ]) : f.punto === 10 && !f.auto ? el('button', { class: 'sec peq', text: 'Quitar «en camino» puesto a mano', onclick: () => { marcar(f, { punto: '' }); pintar(); } }) : null;
+    if (sel && sel.tagName === 'SELECT') sel.addEventListener('change', () => { marcar(f, { punto: sel.value ? Number(sel.value) : '' }); pintar(); });
+    const corr = editorCorrelacion(f);
     const nota = el('input', { type: 'text', class: 'pt-nota', value: f.nota, placeholder: enPuertoSinLiberar ? 'Motivo: qué falta, quién lo tiene…' : 'Nota (opcional)', 'aria-label': 'Nota del BL ' + f.bl });
     nota.addEventListener('change', () => { marcar(f, { nota: nota.value.trim() }); pintar(); });
     return el('div', { class: 'pt-fila' }, [
@@ -73,7 +115,8 @@
         el('div', { class: 'tenue', text: [f.cliente || 'sin cliente', f.buque && f.buque + (f.viaje ? ' / ' + f.viaje : ''), f.punto === 10 && f.eta && 'ETA ' + P.fechaCorta(f.eta), f.manifiesto && 'manif. ' + f.manifiesto, f.booking && 'booking ' + f.booking].filter(Boolean).join(' · ') }),
         el('div', { class: 'pt-conts', text: f.conts.length + ' cont.: ' + f.conts.join(', ') }),
       ]),
-      el('div', { class: 'pt-fila-ctl' }, [sel, nota]),
+      el('div', { class: 'pt-fila-ctl' }, [sel, nota, corr.boton]),
+      corr.caja,
     ]);
   }
 

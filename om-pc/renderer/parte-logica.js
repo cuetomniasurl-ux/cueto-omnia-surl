@@ -56,6 +56,7 @@
       let auto = true;
       if (p.liberacion) punto = 1;
       else if (g.punto && ELEGIBLES.includes(Number(g.punto))) { punto = Number(g.punto); auto = false; }
+      else if (Number(g.punto) === 10 && !p.patio) { punto = 10; auto = false; } // «en camino» puesto a mano (no llegó a patio)
       else if (p.patio || arribado(v)) punto = v && !v.manifiesto ? 6 : 0; // 0 = en puerto, falta decir qué está pendiente
       else punto = 10;
       const id = norm(c.bl) + '|' + punto;
